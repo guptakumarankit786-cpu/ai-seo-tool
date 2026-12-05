@@ -80,7 +80,7 @@ def test_ga4_error_is_reported(client, prop, linked, monkeypatch):
     assert "403" in body["error"]
 
 
-# ---------- GA4 overview (all channels) ----------
+# ---------- GA4 overview (organic channels, not social) ----------
 
 
 def ov_row(dims, sessions, users=0, orders=0, revenue=0.0):
@@ -93,9 +93,11 @@ def overview_ga4(db, connection, prop, fake_google, monkeypatch):
     db.commit()
     fake_google.ga4 = [ga4_prop(1, "https://example.com")]
     ga4.refresh_properties(db, connection)
+    bodies = {}
 
     def report(token, name, body):
         dims = [d["name"] for d in body.get("dimensions", [])]
+        bodies[tuple(dims)] = body
         if dims == ["date"]:
             return {"currency": "INR", "totals": None, "range_totals": {"now": [100, 70, 50, 3, 2, 900.0], "before": [80, 60, 40, 1, 1, 100.0]}, "rows": [
                 ov_row(["20261001", "now"], 90, 60, 1, 500.0),
@@ -105,7 +107,8 @@ def overview_ga4(db, connection, prop, fake_google, monkeypatch):
         if dims == ["sessionDefaultChannelGroup"]:
             return {"currency": "INR", "totals": None, "range_totals": {}, "rows": [
                 ov_row(["Organic Search", "now"], 70, 50, 2, 900.0),
-                ov_row(["Unassigned", "now"], 30, 20),
+                ov_row(["Organic Social", "now"], 10, 5),
+                ov_row(["Unassigned", "now"], 20, 20),
                 ov_row(["Organic Search", "before"], 80, 60, 1, 100.0),
             ]}
         if dims == ["hostName", "landingPage"]:
@@ -114,6 +117,7 @@ def overview_ga4(db, connection, prop, fake_google, monkeypatch):
         return {"currency": "INR", "totals": None, "range_totals": {}, "rows": [ov_row(["mobile"], 90, 60), ov_row(["desktop"], 10, 10)]}
 
     monkeypatch.setattr(google_api, "ga4_run_report", report)
+    return bodies
 
 
 def test_ga4_overview(client, prop, overview_ga4):
@@ -126,7 +130,13 @@ def test_ga4_overview(client, prop, overview_ga4):
     assert [(d["date"], d["sessions"]) for d in body["daily"]] == [("2026-10-01", 90), ("2026-10-02", 10)]
     assert body["pages"][0]["url"] == "https://example.com/"
     assert [d["device"] for d in body["devices"]] == ["mobile", "desktop"]
-    assert body["unassigned_share"] == 0.3
+    assert [c["channel"] for c in body["channels"]] == ["Organic Search"]  # organic only, not social
+    assert body["unassigned_share"] == 0.2  # of all channels' sessions
+    # Totals, daily, landing pages and devices are filtered to organic search / shopping / video in GA4 itself.
+    for dims in (("date",), ("hostName", "landingPage"), ("deviceCategory",)):
+        values = overview_ga4[dims]["dimensionFilter"]["filter"]["inListFilter"]["values"]
+        assert values == ["Organic Search", "Organic Shopping", "Organic Video"]
+    assert "dimensionFilter" not in overview_ga4[("sessionDefaultChannelGroup",)]
 
 
 def test_ga4_overview_not_linked(client, prop, fake_google):

@@ -30,6 +30,9 @@ GOOGLE_ORGANIC = {
         ]
     }
 }
+# The GA4 tab: every organic channel except social (user's choice) — search, free Shopping listings, video.
+ORGANIC_CHANNELS = ("Organic Search", "Organic Shopping", "Organic Video")
+ORGANIC = {"filter": {"fieldName": "sessionDefaultChannelGroup", "inListFilter": {"values": list(ORGANIC_CHANNELS)}}}
 METRICS = ("sessions", "keyEvents", "ecommercePurchases", "purchaseRevenue")
 FIELDS = ("sessions", "key_events", "orders", "revenue")
 CACHE_SECONDS = 3600  # filters / sorting re-request the page report; one GA4 call per range per hour
@@ -283,12 +286,12 @@ TOP_PAGES = 100
 
 
 def overview(db: Session, prop: GscProperty, start: date, end: date, compare_start: date | None, compare_end: date | None) -> dict | None:
-    """All-channel GA4 for the period: totals and daily sessions per window, channels, top landing pages, devices.
-    None when the site has no GA4 link."""
+    """Organic GA4 (ORGANIC_CHANNELS) for the period: totals and daily sessions per window, top landing pages,
+    devices; plus every channel's sessions (for the Unassigned check). None when the site has no GA4 link."""
     if not prop.ga4_property_id:
         return None
     g = db.get(Ga4Property, prop.ga4_property_id)
-    return _cached(("overview", g.property, start, end, compare_start, compare_end), lambda: _overview(db, g, start, end, compare_start, compare_end))
+    return _cached(("overview-organic", g.property, start, end, compare_start, compare_end), lambda: _overview(db, g, start, end, compare_start, compare_end))
 
 
 def _values(row: dict, fields=OVERVIEW_FIELDS) -> dict:
@@ -315,13 +318,17 @@ def _overview(db: Session, g: Ga4Property, start, end, compare_start, compare_en
     # Users don't add up across days or channels, so the window totals are GA4's own (TOTAL).
     by_day = google_api.ga4_run_report(
         token, g.property,
-        {"dateRanges": ranges, "dimensions": [{"name": "date"}], "metrics": metrics, "metricAggregations": ["TOTAL"]},
+        {
+            "dateRanges": ranges, "dimensions": [{"name": "date"}], "metrics": metrics, "metricAggregations": ["TOTAL"],
+            "dimensionFilter": ORGANIC,
+        },
     )
     daily = []
     for r in by_day["rows"]:
         day, *rest = (d["value"] for d in r["dimensionValues"])
         daily.append({"window": rest[0] if rest else "now", "date": date(int(day[:4]), int(day[4:6]), int(day[6:])), **_values(r)})
-    # A session crossing midnight counts on both days, so channels come from their own report.
+    # A session crossing midnight counts on both days, so channels come from their own report. All channels: the
+    # router shows the organic ones and uses the rest for the share of Unassigned sessions.
     by_channel = google_api.ga4_run_report(
         token, g.property, {"dateRanges": ranges, "dimensions": [{"name": "sessionDefaultChannelGroup"}], "metrics": metrics},
     )
@@ -334,11 +341,12 @@ def _overview(db: Session, g: Ga4Property, start, end, compare_start, compare_en
         token, g.property,
         {
             "dateRanges": current, "dimensions": [{"name": "hostName"}, {"name": "landingPage"}], "metrics": metrics,
+            "dimensionFilter": ORGANIC,
             "orderBys": [{"metric": {"metricName": "sessions"}, "desc": True}], "limit": TOP_PAGES,
         },
     )
     devices = google_api.ga4_run_report(
-        token, g.property, {"dateRanges": current, "dimensions": [{"name": "deviceCategory"}], "metrics": metrics},
+        token, g.property, {"dateRanges": current, "dimensions": [{"name": "deviceCategory"}], "metrics": metrics, "dimensionFilter": ORGANIC},
     )
     return {
         "name": g.display_name,

@@ -54,7 +54,7 @@ export function Ga4View({ params }: { params: Promise<{ propertyId: string }> })
         {data && (
           <p className="mt-1 text-sm text-muted">
             {/* GA4 isn't limited to stored Search Console history, so the comparison is always available */}
-            {periodText({ ...data, compare_available: true })} · every channel, from GA4
+            {periodText({ ...data, compare_available: true })} · organic search, Shopping listings and video (not social), from GA4
             {loading && <span className="ml-2">Updating…</span>}
           </p>
         )}
@@ -94,8 +94,9 @@ function Overview({ data }: { data: Ga4Overview }) {
       <p className="text-xs text-muted">GA4 · {data.ga4_name}</p>
       {data.unassigned_share >= 0.2 && (
         <p className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning">
-          {Math.round(data.unassigned_share * 100)}% of sessions are &quot;Unassigned&quot; — GA4 couldn&apos;t tell where they came
-          from. This is a tracking setup problem (on Shopify often the custom pixel), so channel numbers below are incomplete.
+          {Math.round(data.unassigned_share * 100)}% of all sessions are &quot;Unassigned&quot; — GA4 couldn&apos;t tell where they
+          came from. This is a tracking setup problem (on Shopify often the custom pixel), so the organic numbers below are
+          undercounted.
         </p>
       )}
 
@@ -138,7 +139,7 @@ function Overview({ data }: { data: Ga4Overview }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Card className="overflow-hidden">
-          <h2 className="px-4 pt-4 pb-3 text-sm font-medium">Channels</h2>
+          <h2 className="px-4 pt-4 pb-3 text-sm font-medium">Organic channels</h2>
           <table className="w-full table-fixed text-sm">
             <thead className="text-xs text-muted">
               <tr className="border-y border-border">
@@ -199,7 +200,7 @@ function Overview({ data }: { data: Ga4Overview }) {
       </div>
 
       <Card className="overflow-hidden">
-        <h2 className="px-4 pt-4 pb-3 text-sm font-medium">Top landing pages · all channels</h2>
+        <h2 className="px-4 pt-4 pb-3 text-sm font-medium">Top organic landing pages</h2>
         <div className="max-h-[560px] overflow-auto">
           <table className="w-full table-fixed text-sm">
             <thead className="sticky top-0 bg-surface text-xs text-muted">

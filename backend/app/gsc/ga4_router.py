@@ -138,7 +138,7 @@ def ai_traffic(property_id: int, db: DbDep, period: PeriodDep, pages_limit: int 
     return out
 
 
-# ---------- GA4 overview (all channels) ----------
+# ---------- GA4 overview (organic channels, not social) ----------
 
 
 class Ga4Totals(Ga4Metrics):
@@ -171,12 +171,12 @@ class Ga4OverviewOut(BaseModel):
     compare_end: date | None
     totals: Ga4Totals = Ga4Totals()
     previous: Ga4Totals | None = None
-    channels: list[Ga4Channel] = []  # most sessions first
+    channels: list[Ga4Channel] = []  # the organic channels, most sessions first
     daily: list[AiDay] = []
     previous_daily: list[AiDay] = []
-    pages: list[Ga4Page] = []  # top landing pages, all channels
+    pages: list[Ga4Page] = []  # top organic landing pages
     devices: list[Ga4Device] = []
-    unassigned_share: float = 0.0  # sessions GA4 couldn't give a channel (a tracking problem when high)
+    unassigned_share: float = 0.0  # share of ALL sessions GA4 couldn't give a channel (organic is undercounted when high)
     error: str | None = None
 
 
@@ -186,7 +186,8 @@ def _totals(values: dict) -> Ga4Totals:
 
 @router.get("/ga4-overview", response_model=Ga4OverviewOut)
 def ga4_overview(property_id: int, db: DbDep, period: PeriodDep):
-    """The client's GA4 across every channel: totals, channels, daily sessions, top landing pages, devices."""
+    """The client's organic GA4 (search, Shopping listings, video — not social): totals, channels, daily sessions,
+    top landing pages, devices."""
     prop = db.get(GscProperty, property_id)
     if not prop:
         raise HTTPException(404, "Property not found")
@@ -222,6 +223,7 @@ def ga4_overview(property_id: int, db: DbDep, period: PeriodDep):
                 **_totals({f: v[f] for f in ga4.OVERVIEW_FIELDS}).model_dump(),
             )
             for name, v in channels.items()
+            if name in ga4.ORGANIC_CHANNELS
         ),
         key=lambda c: (-c.sessions, c.channel),
     )
@@ -236,6 +238,7 @@ def ga4_overview(property_id: int, db: DbDep, period: PeriodDep):
         for p in report["pages"]
     ]
     out.devices = [Ga4Device(device=d["device"], **_totals({f: d[f] for f in ga4.OVERVIEW_FIELDS}).model_dump()) for d in report["devices"]]
-    if out.totals.sessions and "Unassigned" in channels:
-        out.unassigned_share = channels["Unassigned"]["sessions"] / out.totals.sessions
+    all_sessions = sum(v["sessions"] for v in channels.values())
+    if all_sessions and "Unassigned" in channels:
+        out.unassigned_share = channels["Unassigned"]["sessions"] / all_sessions
     return out
