@@ -602,14 +602,40 @@ export type ImpactPage = {
   after_impressions: number;
   before_position: number | null;
   after_position: number | null; // null when the page no longer shows in search
+  cause: LossCause;
+  lost_by: Record<"ranking" | "gone" | "ctr" | "demand", number> | null;
+  advice: { summary: string; action: string; checklist: string[] } | null;
+  inspection: { coverage_state: string | null; verdict: string | null; inspected_at: string | null } | null;
 };
+
+export type LossCause = "ranking" | "gone" | "ctr" | "demand";
 
 export type UpdateImpact = {
   window: UpdateWindow;
   update: GoogleUpdate;
   definitions: { min_after_days: number; min_clicks: number; click_change: number; position_change: number };
   hurt: ImpactPage[];
+  not_update: ImpactPage[];
+  keywords_error: string | null;
   gained: ImpactPage[];
+};
+
+export type UpdateKeywords = {
+  page: string;
+  total: number;
+  lost_by: Record<"ranking" | "gone" | "ctr" | "demand", number>;
+  items: {
+    query: string;
+    before_clicks: number;
+    after_clicks: number;
+    before_impressions: number;
+    after_impressions: number;
+    before_position: number | null;
+    after_position: number | null;
+    change: number;
+    tag: LossCause | "up" | "steady" | "new";
+  }[];
+  error: string | null;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -699,6 +725,13 @@ export const api = {
   updateImpact: (id: number, updateId: string, window: UpdateWindow) =>
     request<UpdateImpact>(
       `/api/gsc/properties/${id}/google-updates/${encodeURIComponent(updateId)}?window=${window}`,
+    ),
+  updateKeywords: (id: number, updateId: string, window: UpdateWindow, page: string) =>
+    request<UpdateKeywords>(
+      `/api/gsc/properties/${id}/google-updates/${encodeURIComponent(updateId)}/keywords?${new URLSearchParams({
+        window: String(window),
+        page,
+      })}`,
     ),
   competitorTerms: (id: number) => request<{ terms: string[] }>(`/api/gsc/properties/${id}/competitor-terms`),
   setCompetitorTerms: (id: number, terms: string[]) =>

@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from app.gsc import updates
+from app.gsc import google_api, updates
 from app.models import GoogleUpdate, GscDailyMetric, GscPageMetric
 from tests.conftest import days_ago
 
@@ -70,13 +70,50 @@ def seeded(db, prop):
         ("/products/up", 2, 9.0, 6, 4.0),  # +200%, 5 places better
         ("/collections/flat", 5, 4.0, 5, 4.0),
         ("/pages/small", 0, 8.0, 0, 20.0),  # too few clicks to judge
-        ("/blogs/news/same-rank", 10, 3.0, 5, 3.1),  # clicks fell but position held: not the update
+        ("/blogs/news/same-rank", 10, 3.0, 5, 3.1),  # clicks fell, position held: judged by its keywords
     ]:
         add_days(db, prop, page, before, 28, b_clicks, 100, b_pos)
         add_days(db, prop, page, after, 28, a_clicks, 100, a_pos)
     add_days(db, prop, "/blogs/news/gone", before, 28, 3, 50, 5.0)  # gone from search after the update
     db.commit()
     return prop
+
+
+def kw(query, page, clicks, impressions, position):
+    return {"keys": [query, SITE + page], "clicks": clicks, "impressions": impressions, "position": position}
+
+
+# Keyword+page data per window (28 days before, 28 days after). The hurt page lost its keyword's ranking;
+# same-rank lost searches (impressions) at the same position; up gained rank.
+BEFORE_KW = [
+    kw("hurt topic", "/blogs/news/hurt", 280, 2800, 3.0),
+    kw("same rank topic", "/blogs/news/same-rank", 280, 2800, 3.0),
+    kw("up topic", "/products/up", 56, 2800, 9.0),
+]
+AFTER_KW = [
+    kw("hurt topic", "/blogs/news/hurt", 112, 2800, 6.0),
+    kw("same rank topic", "/blogs/news/same-rank", 140, 1400, 3.1),
+    kw("up topic", "/products/up", 168, 2800, 4.0),
+]
+
+
+@pytest.fixture
+def keyword_data(fake_google, monkeypatch):
+    before_start = BEGIN - timedelta(days=28)
+    calls = []
+
+    def search_analytics(token, site_url, start, end, dimensions):
+        calls.append((start, end, tuple(dimensions)))
+        return BEFORE_KW if start == before_start else AFTER_KW
+
+    monkeypatch.setattr(google_api, "search_analytics", search_analytics)
+    return calls
+
+
+def impact(client, prop, **params):
+    resp = client.get(LIST.format(prop.id) + "/core1", params=params)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
 
 
 def get_list(client, prop, **params):
@@ -148,30 +185,89 @@ def test_invalid_window(client, prop, feed):
     assert client.get(LIST.format(prop.id), params={"window": 30}).status_code == 422
 
 
-def test_pages_hurt_and_gained(client, seeded, feed):
+def test_pages_hurt_and_gained(client, seeded, feed, keyword_data):
     get_list(client, seeded)
-    resp = client.get(LIST.format(seeded.id) + "/core1")
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
+    body = impact(client, seeded)
+    assert body["keywords_error"] is None
     hurt = {r["page"].removeprefix(SITE): r for r in body["hurt"]}
     gained = {r["page"].removeprefix(SITE): r for r in body["gained"]}
+    not_update = {r["page"].removeprefix(SITE): r for r in body["not_update"]}
     assert set(hurt) == {"/blogs/news/hurt", "/blogs/news/gone"}
     assert set(gained) == {"/products/up"}
+    assert set(not_update) == {"/blogs/news/same-rank"}  # fewer searches at the same rank: not the update
     r = hurt["/blogs/news/hurt"]
     assert (r["before_clicks"], r["after_clicks"], r["expected_clicks"], r["vs_expected"]) == (280, 112, 280, -168)
     assert r["before_position"] == 3.0 and r["after_position"] == 6.0
-    assert hurt["/blogs/news/gone"]["after_position"] is None
+    assert r["cause"] == "ranking" and r["lost_by"]["ranking"] == 168
+    gone = hurt["/blogs/news/gone"]
+    assert gone["cause"] == "gone" and gone["after_position"] is None and gone["lost_by"] is None
     assert list(hurt) == ["/blogs/news/hurt", "/blogs/news/gone"]  # biggest loss first
+    assert not_update["/blogs/news/same-rank"]["advice"]["checklist"] == []
 
 
-def test_site_wide_drop_is_not_blamed_on_the_update(client, db, seeded, feed):
+def test_advice_per_cause_page_type_and_update(client, seeded, feed, keyword_data):
+    get_list(client, seeded)
+    hurt = {r["page"].removeprefix(SITE): r for r in impact(client, seeded)["hurt"]}
+    blog = hurt["/blogs/news/hurt"]["advice"]
+    assert blog["summary"] == updates.SUMMARY["ranking"]
+    assert blog["checklist"] == updates.CHECKLIST["blogs"]
+    assert "404" in hurt["/blogs/news/gone"]["advice"]["action"] and hurt["/blogs/news/gone"]["advice"]["checklist"] == []
+    assert updates.advice("ranking", "spam", "products")["checklist"] == updates.CHECKLIST["spam"]
+    assert updates.advice("ranking", "core", "home")["checklist"] == updates.CHECKLIST["site"]
+    assert updates.advice("ctr", "core", "products")["checklist"] == []
+
+
+def test_keyword_pulls_are_cached(client, seeded, feed, keyword_data):
+    get_list(client, seeded)
+    impact(client, seeded)
+    impact(client, seeded)
+    assert len(keyword_data) == 2  # before + after, pulled once
+
+
+def test_page_totals_when_keywords_cant_be_read(client, seeded, feed, fake_google, monkeypatch):
+    def boom(*args, **kwargs):
+        raise google_api.GoogleAPIError("403 from www.googleapis.com: forbidden")
+
+    monkeypatch.setattr(google_api, "search_analytics", boom)
+    get_list(client, seeded)
+    body = impact(client, seeded)
+    assert "keyword data" in body["keywords_error"]
+    hurt = {r["page"].removeprefix(SITE): r for r in body["hurt"]}
+    # From page totals: same impressions at the same rank, fewer clicks → lower CTR
+    assert hurt["/blogs/news/hurt"]["cause"] == "ranking" and hurt["/blogs/news/same-rank"]["cause"] == "ctr"
+
+
+def test_cause_from_page_totals():
+    assert updates.cause(100, 1000, 3.0, 50, 0, None) == "gone"
+    assert updates.cause(100, 1000, 3.0, 50, 1000, 4.0) == "ranking"
+    assert updates.cause(100, 1000, 3.0, 50, 500, 3.1) == "demand"  # half the searches, same CTR
+    assert updates.cause(100, 1000, 3.0, 50, 1000, 3.1) == "ctr"  # same searches, half the clicks
+
+
+def test_keyword_cause_follows_most_lost_clicks():
+    assert updates.keyword_cause({"ranking": 10, "gone": 5, "ctr": 3, "demand": 14}, "ctr") == "ranking"
+    assert updates.keyword_cause({"ranking": 2, "gone": 0, "ctr": 3, "demand": 14}, "ranking") == "demand"
+    assert updates.keyword_cause({"ranking": 0, "gone": 0, "ctr": 0, "demand": 0}, "ctr") == "ctr"  # all hidden
+
+
+def test_keywords_of_one_page(client, seeded, feed, keyword_data):
+    get_list(client, seeded)
+    resp = client.get(LIST.format(seeded.id) + "/core1/keywords", params={"page": SITE + "/blogs/news/hurt"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["total"] == 1 and body["lost_by"]["ranking"] == 168
+    k = body["items"][0]
+    assert (k["query"], k["before_clicks"], k["after_clicks"], k["change"], k["tag"]) == ("hurt topic", 280, 112, -168, "ranking")
+
+
+def test_site_wide_drop_is_not_blamed_on_the_update(client, db, seeded, feed, keyword_data):
     """When the whole site halves after the update, a page that halves too is just following the site."""
     after = END + timedelta(days=1)
     for row in db.query(GscDailyMetric).filter(GscDailyMetric.date >= after):
         row.clicks = 50
     db.commit()
     get_list(client, seeded)
-    body = client.get(LIST.format(seeded.id) + "/core1").json()
+    body = impact(client, seeded)
     assert body["update"]["site"]["change"] == -0.5
     hurt = {r["page"].removeprefix(SITE) for r in body["hurt"]}
     assert "/blogs/news/hurt" in hurt  # -60% beats the site's -50% by 20%+ of expected

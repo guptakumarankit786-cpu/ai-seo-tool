@@ -7,12 +7,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.gsc import pages, updates
-from app.models import GoogleUpdate, GscDailyMetric, GscProperty
+from app.gsc import google_api, opportunities, pages, updates
+from app.models import GoogleUpdate, GscDailyMetric, GscProperty, GscUrlInspection
 
 router = APIRouter(prefix="/api/gsc/properties/{property_id}", tags=["google-updates"])
 
 DbDep = Annotated[Session, Depends(get_db)]
+
+
 def _window(window: Annotated[int, Query(description="Days compared before and after the update: 14 or 28")] = 28) -> int:
     if window not in updates.WINDOWS:
         raise HTTPException(422, "window must be 14 or 28 days")
@@ -21,6 +23,7 @@ def _window(window: Annotated[int, Query(description="Days compared before and a
 
 Window = Annotated[int, Depends(_window)]
 Status = Literal["ready", "too_early", "no_history"]
+Cause = Literal["ranking", "gone", "ctr", "demand"]
 
 
 class SiteChange(BaseModel):
@@ -58,6 +61,18 @@ class UpdatesOut(BaseModel):
     updates: list[UpdateOut]  # newest first
 
 
+class Advice(BaseModel):
+    summary: str  # what happened to the page
+    action: str  # what to do
+    checklist: list[str]  # for its page type and the kind of update (ranking losses only)
+
+
+class Inspection(BaseModel):
+    coverage_state: str | None
+    verdict: str | None
+    inspected_at: datetime | None
+
+
 class ImpactPage(BaseModel):
     page: str
     type: pages.PageType
@@ -70,6 +85,10 @@ class ImpactPage(BaseModel):
     after_impressions: int
     before_position: float | None
     after_position: float | None  # null when the page no longer shows in search
+    cause: Cause
+    lost_by: dict[str, int] | None = None  # clicks its keywords lost per reason (ranking, gone, ctr, demand)
+    advice: Advice | None = None  # pages hurt and not caused by the update only
+    inspection: Inspection | None = None  # the page's latest URL inspection, for pages gone from search
 
 
 class Definitions(BaseModel):
@@ -83,7 +102,9 @@ class ImpactOut(BaseModel):
     window: int
     update: UpdateOut
     definitions: Definitions
-    hurt: list[ImpactPage]
+    hurt: list[ImpactPage]  # lost rankings, gone from search, or fewer clicks at the same rank
+    not_update: list[ImpactPage]  # lost clicks only because fewer people searched
+    keywords_error: str | None = None  # Google's keyword data couldn't be read: causes come from page totals
     gained: list[ImpactPage]
 
 
@@ -138,6 +159,13 @@ def google_updates(property_id: int, db: DbDep, window: Window):
     )
 
 
+def _keyword_entries(db: Session, prop: GscProperty, w: dict) -> tuple[int, int]:
+    """The query+page pulls for the before and after windows (from Google the first time, then cached)."""
+    before = opportunities.cached_entry(db, prop, w["before_start"], w["before_end"]).id
+    after = opportunities.cached_entry(db, prop, w["after_start"], w["after_end"]).id
+    return before, after
+
+
 @router.get("/google-updates/{update_id}", response_model=ImpactOut)
 def update_impact(property_id: int, update_id: str, db: DbDep, window: Window):
     """The pages that lost (and gained) clicks after one update, beyond the site-wide change."""
@@ -147,11 +175,32 @@ def update_impact(property_id: int, update_id: str, db: DbDep, window: Window):
         raise HTTPException(404, "Update not found")
     data = _data_range(db, prop.id)
     out = _describe(db, prop, u, window, data, _all(db))
-    hurt, gained = (
+    hurt, not_update, gained = (
         updates.page_impact(db, prop.id, updates.windows(u, window, data[1]), out.site.model_dump())
         if out.site
-        else ([], [])
+        else ([], [], [])
     )
+    keywords_error = None
+    if out.site:
+        w = updates.windows(u, window, data[1])
+        try:
+            entries = _keyword_entries(db, prop, w)
+            pages_lost = [r["page"] for r in hurt + not_update]
+            hurt, not_update = updates.with_keyword_causes(
+                hurt, not_update, updates.page_keywords(db, *entries, pages_lost), window, w["after_days"]
+            )
+        except google_api.GoogleAPIError as exc:
+            keywords_error = f"Couldn't read Google's keyword data ({exc}); causes come from page totals."[:300]
+    for r in hurt + not_update:
+        r["advice"] = updates.advice(r["cause"], u.kind, r["type"])
+    gone = [r["page"] for r in hurt if r["cause"] == "gone"]
+    inspections = {
+        i.url: i
+        for i in db.scalars(select(GscUrlInspection).where(GscUrlInspection.property_id == prop.id, GscUrlInspection.url.in_(gone)))
+    } if gone else {}
+    for r in hurt:
+        if i := inspections.get(r["page"]):
+            r["inspection"] = Inspection(coverage_state=i.coverage_state, verdict=i.verdict, inspected_at=i.inspected_at)
     return ImpactOut(
         window=window,
         update=out,
@@ -162,5 +211,50 @@ def update_impact(property_id: int, update_id: str, db: DbDep, window: Window):
             position_change=updates.POSITION_CHANGE,
         ),
         hurt=[ImpactPage(**r) for r in hurt],
+        not_update=[ImpactPage(**r) for r in not_update],
+        keywords_error=keywords_error,
         gained=[ImpactPage(**r) for r in gained],
     )
+
+
+# ---------- keywords behind one page's change ----------
+
+
+class KeywordChange(BaseModel):
+    query: str
+    before_clicks: int
+    after_clicks: int  # scaled to the window length
+    before_impressions: int
+    after_impressions: int
+    before_position: float | None
+    after_position: float | None  # null when the page no longer shows for this search
+    change: int
+    tag: Literal["ranking", "gone", "ctr", "demand", "up", "steady", "new"]
+
+
+class KeywordsOut(BaseModel):
+    page: str
+    total: int  # keywords Google reported for the page in either window
+    lost_by: dict[str, int]  # clicks lost per reason (ranking, gone, ctr, demand)
+    items: list[KeywordChange]  # biggest loss first
+    error: str | None = None
+
+
+
+
+@router.get("/google-updates/{update_id}/keywords", response_model=KeywordsOut)
+def update_keywords(property_id: int, update_id: str, db: DbDep, window: Window, page: Annotated[str, Query(min_length=1)]):
+    """One page's keywords before vs after an update: which searches it lost and why."""
+    prop = _prop(db, property_id)
+    u = db.get(GoogleUpdate, update_id)
+    if not u:
+        raise HTTPException(404, "Update not found")
+    w = updates.windows(u, window, _data_range(db, prop.id)[1])
+    if w["after_days"] <= 0:
+        raise HTTPException(422, "No stored days after this update yet")
+    try:
+        entries = _keyword_entries(db, prop, w)
+    except google_api.GoogleAPIError as exc:
+        return KeywordsOut(page=page, total=0, lost_by={}, items=[], error=f"Couldn't read Google: {exc}"[:300])
+    items, lost_by = updates.keyword_change(*updates.page_keywords(db, *entries, [page])[page], window, w["after_days"])
+    return KeywordsOut(page=page, total=len(items), lost_by=lost_by, items=items[: updates.KEYWORD_LIMIT])

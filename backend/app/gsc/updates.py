@@ -149,8 +149,25 @@ def site_change(db: Session, property_id: int, w: dict) -> dict:
     }
 
 
-def page_impact(db: Session, property_id: int, w: dict, site: dict) -> tuple[list[dict], list[dict]]:
-    """Pages that lost (hurt) and gained clicks beyond the site-wide change, biggest change first."""
+def cause(b_clicks: float, b_impr: float, b_pos: float | None, after: float, a_impr: float, a_pos: float | None) -> str:
+    """Why a page lost clicks: gone from search, lower rankings, fewer clicks at the same rank, or fewer searches.
+
+    clicks = impressions × CTR, so with the position held the drop is split into fewer searches (demand, not the
+    update) and fewer clicks per search (CTR).
+    """
+    if a_impr == 0:
+        return "gone"
+    if b_pos is not None and a_pos is not None and a_pos - b_pos >= POSITION_CHANGE:
+        return "ranking"
+    impr_ratio = a_impr / b_impr if b_impr else 1.0
+    ctr_ratio = (after / a_impr) / (b_clicks / b_impr) if b_impr and b_clicks else 1.0
+    return "demand" if impr_ratio <= ctr_ratio else "ctr"
+
+
+def page_impact(db: Session, property_id: int, w: dict, site: dict) -> tuple[list[dict], list[dict], list[dict]]:
+    """Pages hurt by the update, pages that lost clicks only because fewer people searched, and pages that
+    gained — each beyond the site-wide change, biggest change first. Causes here come from page totals;
+    `with_keyword_causes` replaces them with what the page's keywords show."""
     rows = db.execute(
         text(
             """
@@ -171,13 +188,14 @@ def page_impact(db: Session, property_id: int, w: dict, site: dict) -> tuple[lis
     scale = window / w["after_days"]
     # What the site-wide change alone predicts for every page.
     ratio = site["after_clicks"] / site["before_clicks"] if site["before_clicks"] else 1.0
-    hurt, gained = [], []
+    hurt, not_update, gained = [], [], []
     for page, b_clicks, b_impr, b_wpos, a_clicks, a_impr, a_wpos in rows:
         b_clicks, b_impr, a_impr = b_clicks or 0, b_impr or 0, a_impr or 0
         after = (a_clicks or 0) * scale
         expected = b_clicks * ratio
         b_pos = b_wpos / b_impr if b_impr else None
         a_pos = a_wpos / a_impr if a_impr else None
+        a_impr_scaled = a_impr * scale
         row = {
             "page": page,
             "type": page_type(page),
@@ -187,16 +205,14 @@ def page_impact(db: Session, property_id: int, w: dict, site: dict) -> tuple[lis
             "change": (after - b_clicks) / b_clicks if b_clicks else None,
             "vs_expected": round(after - expected),
             "before_impressions": int(b_impr),
-            "after_impressions": round(a_impr * scale),
+            "after_impressions": round(a_impr_scaled),
             "before_position": b_pos,
             "after_position": a_pos,
         }
-        if (
-            b_clicks >= MIN_CLICKS
-            and after <= (1 - CLICK_CHANGE) * expected
-            and (a_pos is None or (b_pos is not None and a_pos - b_pos >= POSITION_CHANGE))
-        ):
-            hurt.append(row)
+        if b_clicks >= MIN_CLICKS and after <= (1 - CLICK_CHANGE) * expected:
+            row["cause"] = cause(b_clicks, b_impr, b_pos, after, a_impr_scaled, a_pos)
+            row["lost_by"] = None
+            (not_update if row["cause"] == "demand" else hurt).append(row)
         elif (
             after >= MIN_CLICKS
             and after >= (1 + CLICK_CHANGE) * expected
@@ -204,7 +220,169 @@ def page_impact(db: Session, property_id: int, w: dict, site: dict) -> tuple[lis
             and a_pos is not None
             and b_pos - a_pos >= POSITION_CHANGE
         ):
-            gained.append(row)
+            gained.append({**row, "cause": "ranking", "lost_by": None})
     hurt.sort(key=lambda r: (r["vs_expected"], r["page"]))
+    not_update.sort(key=lambda r: (r["vs_expected"], r["page"]))
     gained.sort(key=lambda r: (-r["vs_expected"], r["page"]))
-    return hurt, gained
+    return hurt, not_update, gained
+
+
+# ---------- what to do ----------
+
+SUMMARY = {
+    "ranking": "Ranks lower for its searches since the update.",
+    "gone": "No longer shows in Google search.",
+    "ctr": "Same position and about as many searches, but fewer people click.",
+    "demand": "Fewer people searched for its keywords; its position held.",
+}
+
+ACTION = {
+    ("ranking", "core"): "Google now prefers other pages for these searches. Search the keywords that lost, look at "
+    "the pages now above you, and make this page the more helpful answer (checklist below).",
+    ("ranking", "spam"): "Spam updates demote pages that break Google's spam policies. Check this page — and the "
+    "links pointing to it — against the checklist and remove what breaks them; rankings come back on later crawls.",
+    "gone": "Check the page still loads (no 404, redirect or noindex), is in the sitemap and is indexed — fix it and "
+    "request indexing in Search Console. If it was removed on purpose, redirect it to the closest page.",
+    "ctr": "The results around it changed (AI Overviews, ads, product listings) or its snippet looks weaker. Rewrite the "
+    "title and meta description to match what people search, and add structured data (product, review, FAQ).",
+    "demand": "Not caused by the update — fewer searches (seasonal, or less interest in the brand or product). "
+    "Nothing to fix on the page; watch its keywords' search trend.",
+}
+
+CHECKLIST = {
+    "blogs": [
+        "Answer the main search in the first lines; cut filler and outdated parts",
+        "Add first-hand experience: own photos, examples, results",
+        "Show who wrote it and why they know (author bio, expert review)",
+        "Update facts, dates and figures; cover what the top results cover and you don't",
+        "Link to it from related products, collections and posts",
+    ],
+    "products": [
+        "Write a unique description (not the maker's copy): benefits, how to use, who it's for",
+        "Add real photos, video and customer reviews",
+        "Show price, stock, delivery and returns clearly; keep Product structured data valid",
+        "Answer common questions on the page (FAQ)",
+        "Link to it from its collection and related blog posts",
+    ],
+    "collections": [
+        "Add a short intro that matches the search (what's here, how to choose)",
+        "Keep enough products in stock; put best sellers first",
+        "Add useful filters and a short FAQ below the products",
+        "Make the title and main heading match the main keyword",
+        "Link to it from the menu, home page and related posts",
+    ],
+    "site": [
+        "Make clear what the site sells and for whom, at the top of the page",
+        "Show trust signals: reviews, contact details, about us, policies",
+        "Check speed and mobile usability (Core Web Vitals in Search Console)",
+        "Link to the main collections and best content",
+    ],
+    "spam": [
+        "No keyword stuffing or hidden text",
+        "No thin or mass-produced content (near-copies for many products, cities or keywords)",
+        "No paid or swapped links pointing to it; disavow obvious spam links",
+        "No third-party content hosted to borrow the site's ranking (site reputation abuse)",
+        "No cloaking or sneaky redirects",
+    ],
+}
+
+
+def advice(page_cause: str, update_kind: str, ptype: str) -> dict:
+    """What happened to the page, what to do, and a checklist for its page type and the kind of update."""
+    action = ACTION.get((page_cause, update_kind)) or ACTION.get(page_cause, "")
+    checklist = []
+    if page_cause == "ranking":  # the other causes have one clear action, no content checklist
+        checklist = CHECKLIST["spam"] if update_kind == "spam" else CHECKLIST.get(ptype, CHECKLIST["site"])
+    return {"summary": SUMMARY[page_cause], "action": action, "checklist": checklist}
+
+
+# ---------- keywords behind a page's change ----------
+
+KEYWORD_LIMIT = 50
+
+
+def page_keywords(db: Session, before_entry: int, after_entry: int, pages: list[str]) -> dict[str, tuple[list, list]]:
+    """The keyword rows of these pages in the before / after query+page pulls: {page: (before, after)}."""
+    out: dict[str, tuple[list, list]] = {p: ([], []) for p in pages}
+    if not pages:
+        return out
+    rows = db.execute(
+        text(
+            """
+            select entry_id = :b, page, query, clicks, impressions, position
+            from gsc_query_page_cache_rows
+            where entry_id in (:b, :a) and page = any(:pages)
+            """
+        ),
+        {"b": before_entry, "a": after_entry, "pages": pages},
+    ).all()
+    for is_before, page, query, clicks, impressions, position in rows:
+        out[page][0 if is_before else 1].append(
+            {"query": query, "clicks": clicks, "impressions": impressions, "position": position}
+        )
+    return out
+
+
+def keyword_cause(lost_by: dict[str, int], fallback: str) -> str:
+    """The reason most of a page's lost keyword clicks share (a keyword the page left counts as ranking)."""
+    shares = {"ranking": lost_by["ranking"] + lost_by["gone"], "ctr": lost_by["ctr"], "demand": lost_by["demand"]}
+    if not any(shares.values()):
+        return fallback  # all its lost clicks were on searches Google hides
+    return max(shares, key=lambda k: (shares[k], k == "ranking"))
+
+
+def with_keyword_causes(
+    hurt: list[dict], not_update: list[dict], keywords: dict[str, tuple[list, list]], window: int, after_days: int
+) -> tuple[list[dict], list[dict]]:
+    """Re-judge each losing page by its keywords — page-average position moves when a page starts showing for new
+    searches, so it can blame rankings for a drop in searches (or the other way round)."""
+    out_hurt, out_not = [], []
+    for row in hurt + not_update:
+        if row["cause"] != "gone":  # no impressions at all after: nothing to split
+            _, lost_by = keyword_change(*keywords.get(row["page"], ([], [])), window, after_days)
+            row["lost_by"] = lost_by
+            row["cause"] = keyword_cause(lost_by, row["cause"])
+        (out_not if row["cause"] == "demand" else out_hurt).append(row)
+    out_hurt.sort(key=lambda r: (r["vs_expected"], r["page"]))
+    out_not.sort(key=lambda r: (r["vs_expected"], r["page"]))
+    return out_hurt, out_not
+
+
+def keyword_change(
+    before_rows: list[dict], after_rows: list[dict], window: int, after_days: int
+) -> tuple[list[dict], dict[str, int]]:
+    """Per keyword: clicks / impressions / position before vs after (after scaled to the window), tagged by why it
+    changed; plus the clicks lost per reason. Biggest change first."""
+    scale = window / after_days if after_days else 0
+    before = {r["query"]: r for r in before_rows}
+    after = {r["query"]: r for r in after_rows}
+    out = []
+    lost_by: dict[str, int] = {"ranking": 0, "gone": 0, "ctr": 0, "demand": 0}
+    for q in before.keys() | after.keys():
+        b, a = before.get(q), after.get(q)
+        b_clicks, b_impr = (b["clicks"], b["impressions"]) if b else (0, 0)
+        a_clicks, a_impr = (a["clicks"] * scale, a["impressions"] * scale) if a else (0, 0)
+        b_pos, a_pos = (b["position"] if b else None), (a["position"] if a else None)
+        change = a_clicks - b_clicks
+        if not b:
+            tag = "new"
+        elif change >= 0:
+            tag = "up" if change > 0 else "steady"
+        else:
+            tag = cause(b_clicks, b_impr, b_pos, a_clicks, a_impr, a_pos)
+            lost_by[tag] += round(-change)
+        out.append(
+            {
+                "query": q,
+                "before_clicks": int(b_clicks),
+                "after_clicks": round(a_clicks),
+                "before_impressions": int(b_impr),
+                "after_impressions": round(a_impr),
+                "before_position": b_pos,
+                "after_position": a_pos,
+                "change": round(change),
+                "tag": tag,
+            }
+        )
+    out.sort(key=lambda r: (-abs(r["change"]), r["change"], r["query"]))
+    return out, lost_by

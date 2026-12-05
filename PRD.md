@@ -123,15 +123,18 @@ Two tabs per client after Indexing, read live from the client's linked GA4 prope
 - Shopify's custom-pixel sandbox URLs (`/web-pixels@…/sandbox/modern/<path>`) are folded into the real page everywhere GA4 pages are shown (also the Pages tab).
 
 ### 4.3d Google updates ✅
-A **Google updates** tab per client lists Google's **core and spam** ranking updates (from Google's official Search Status Dashboard feed, read at most every 6 hours and stored, so older updates stay after they leave the feed) with what each update was (Google's announcement and dates) and this site's clicks and position before → after. Pick an update to see the **pages hurt** and the **pages that gained**.
+A **Google updates** tab per client lists Google's **core and spam** ranking updates (from Google's official Search Status Dashboard feed, read at most every 6 hours and stored, so older updates stay after they leave the feed) with what each update was (Google's announcement and dates) and this site's clicks and position before → after. Pick an update to see **which pages it hurt, why, and what to fix**, the pages that only lost searches, and the pages that gained.
 
 | Rule | |
 |---|---|
 | Windows | **28 or 14 days** (switch) before the rollout started vs after it finished — or the days so far while it's still rolling out (scaled to the window); needs 7 days of stored data after, and the before window stored |
-| Hurt | Clicks 20%+ below what the **site-wide change** predicts (so seasonal / site-wide swings aren't blamed on the update), average position 0.5+ places worse or gone from search, from 10+ clicks before |
-| Gained | The same the other way (10+ clicks after, position 0.5+ better) |
+| Lost clicks | Clicks 20%+ below what the **site-wide change** predicts (so site-wide swings aren't blamed on the update), from 10+ clicks before |
+| Cause | **Gone from search** (no impressions after) · **Ranking dropped** · **Fewer clicks (CTR)** · **Fewer searches**. Judged from the page's keywords (clicks lost to ranking + gone vs CTR vs fewer searches; ranking wins a tie), because a page's average position moves when its search mix changes; page totals are the fallback |
+| Pages hurt | Cause ranking / gone / CTR — each with a one-line explanation, **what to do**, a **fix checklist** for ranking drops (by page type: blogs / products / collections / site; spam-policy checklist for spam updates), the URL inspection for pages gone from search, and **the keywords it lost** (before → after clicks and position, cause per keyword) |
+| Not the update | Cause fewer searches (position held) — listed apart: nothing to fix on the page |
+| Gained | 10+ clicks after, 20%+ above expected, position 0.5+ better |
 
-Shopping `?` URLs are left out. Updates rolling out in the same weeks are named (their effects mix). Uses each update's own dates, not the date bar. Discover updates and outages are left out (not in Search Console web data).
+Shopping `?` URLs are left out. Updates rolling out in the same weeks are named (their effects mix). Uses each update's own dates, not the date bar. Discover updates and outages are left out (not in Search Console web data). Keywords come from the live keyword+page pull for both windows (first open of an update ~30 s on a large site, then cached until the next sync / 24 h); searches Google hides aren't in it.
 
 ### 4.4 Indexing — "Why pages aren't indexed" ✅
 Google offers **no API** for the Page Indexing report, so there are two sources:
