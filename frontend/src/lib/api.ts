@@ -555,6 +555,63 @@ export type InspectedPage = {
   in_search: boolean;
 };
 
+export type UpdateWindow = 14 | 28;
+
+export type GoogleUpdate = {
+  id: string;
+  name: string;
+  kind: "core" | "spam";
+  begin: string;
+  end: string | null; // null while rolling out
+  url: string;
+  note: string | null;
+  before_start: string;
+  before_end: string;
+  after_start: string;
+  after_end: string;
+  after_days: number;
+  ready_on: string;
+  status: "ready" | "too_early" | "no_history";
+  overlaps: string[];
+  site: {
+    before_clicks: number;
+    after_clicks: number;
+    change: number | null;
+    before_position: number | null;
+    after_position: number | null;
+  } | null;
+};
+
+export type GoogleUpdates = {
+  window: UpdateWindow;
+  data_start: string | null;
+  data_end: string | null;
+  feed_error: string | null;
+  updates: GoogleUpdate[];
+};
+
+export type ImpactPage = {
+  page: string;
+  type: PageType;
+  before_clicks: number;
+  after_clicks: number;
+  expected_clicks: number;
+  change: number | null;
+  vs_expected: number;
+  before_impressions: number;
+  after_impressions: number;
+  before_position: number | null;
+  after_position: number | null; // null when the page no longer shows in search
+};
+
+export type UpdateImpact = {
+  window: UpdateWindow;
+  update: GoogleUpdate;
+  definitions: { min_after_days: number; min_clicks: number; click_change: number; position_change: number };
+  hurt: ImpactPage[];
+  gained: ImpactPage[];
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isForm = init?.body instanceof FormData; // browser sets the multipart boundary itself
   const res = await fetch(`${API_URL}${path}`, {
@@ -637,6 +694,12 @@ export const api = {
     types.forEach((t) => params.append("type", t));
     return request<DecayResponse>(`/api/gsc/properties/${id}/page-decay?${params}`);
   },
+  googleUpdates: (id: number, window: UpdateWindow) =>
+    request<GoogleUpdates>(`/api/gsc/properties/${id}/google-updates?window=${window}`),
+  updateImpact: (id: number, updateId: string, window: UpdateWindow) =>
+    request<UpdateImpact>(
+      `/api/gsc/properties/${id}/google-updates/${encodeURIComponent(updateId)}?window=${window}`,
+    ),
   competitorTerms: (id: number) => request<{ terms: string[] }>(`/api/gsc/properties/${id}/competitor-terms`),
   setCompetitorTerms: (id: number, terms: string[]) =>
     request<{ terms: string[] }>(`/api/gsc/properties/${id}/competitor-terms`, {

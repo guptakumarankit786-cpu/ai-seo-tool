@@ -122,6 +122,17 @@ Two tabs per client after Indexing, read live from the client's linked GA4 prope
 - **AI traffic** — visits from AI assistants: GA4's "AI Assistant" channel plus known assistant sources GA4 files elsewhere (chatgpt.com, gemini, perplexity, claude.ai, copilot, deepseek, grok, meta.ai, mistral…), named per assistant. KPIs: AI sessions, share of all sessions, orders, key events, revenue with change; AI sessions per day; by assistant; the pages AI visitors land on (main assistant, sessions now / before, orders, revenue). **ChatGPT ads** (`cgpt_…` sources, paid) are listed apart and left out of the totals.
 - Shopify's custom-pixel sandbox URLs (`/web-pixels@…/sandbox/modern/<path>`) are folded into the real page everywhere GA4 pages are shown (also the Pages tab).
 
+### 4.3d Google updates ✅
+A **Google updates** tab per client lists Google's **core and spam** ranking updates (from Google's official Search Status Dashboard feed, read at most every 6 hours and stored, so older updates stay after they leave the feed) with what each update was (Google's announcement and dates) and this site's clicks and position before → after. Pick an update to see the **pages hurt** and the **pages that gained**.
+
+| Rule | |
+|---|---|
+| Windows | **28 or 14 days** (switch) before the rollout started vs after it finished — or the days so far while it's still rolling out (scaled to the window); needs 7 days of stored data after, and the before window stored |
+| Hurt | Clicks 20%+ below what the **site-wide change** predicts (so seasonal / site-wide swings aren't blamed on the update), average position 0.5+ places worse or gone from search, from 10+ clicks before |
+| Gained | The same the other way (10+ clicks after, position 0.5+ better) |
+
+Shopping `?` URLs are left out. Updates rolling out in the same weeks are named (their effects mix). Uses each update's own dates, not the date bar. Discover updates and outages are left out (not in Search Console web data).
+
 ### 4.4 Indexing — "Why pages aren't indexed" ✅
 Google offers **no API** for the Page Indexing report, so there are two sources:
 

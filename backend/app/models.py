@@ -87,6 +87,20 @@ class Ga4Property(Base):
     website_url: Mapped[str | None] = mapped_column(Text)  # null when it has no web stream
 
 
+class GoogleUpdate(Base):
+    """A Google Search ranking update (core / spam) from the Search Status Dashboard; kept after it leaves the feed."""
+
+    __tablename__ = "google_updates"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # the dashboard's incident id
+    name: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(16))  # core | spam
+    begin: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # null while rolling out
+    url: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)  # Google's announcement text
+
+
 class GscSyncRun(Base):
     __tablename__ = "gsc_sync_runs"
 

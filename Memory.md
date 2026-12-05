@@ -4,7 +4,13 @@ Decisions and learned facts, newest first. Add an entry whenever something is de
 
 ## 2026-12-05
 
+**Decisions**
+- **Google updates tab** (user asked: "what is the update, then which pages were hurt"). User chose: own client tab; core + spam updates only; **both 28- and 14-day** windows as a switch. Source = Google's Search Status Dashboard JSON feed (official, free). A page is hurt when its clicks fall 20%+ below what the site-wide change predicts **and** its position is 0.5+ worse (or it left search), from 10+ clicks — the position condition keeps seasonal / demand drops out.
+
 **Facts learned**
+- `status.search.google.com/incidents.json` lists only ~1 year of incidents (11 on 2026-12-05: core, spam, Discover, serving) → updates are stored so older ones stay. Each has `begin`, `end` (null while rolling out) and the announcement text.
+- Updates often overlap (March core + spam, May core + June spam, Nov + Dec core) — the tab names overlapping updates instead of pretending to separate them.
+- Every backend file edit restarts uvicorn and the nightly scheduler's 10-minute wait, so editing code delays a pending catch-up sync.
 - **Nightly syncs silently stopped** (data stuck at Nov 21): uvicorn's `--reload` watcher crashes with `WatchfilesRustInternalError … Input/output error` when the Windows bind mount hiccups (sleep, Docker Desktop restart), and with no restart policy the backend stayed down until someone ran `docker compose up`. All services now have `restart: unless-stopped`, so they come back after a crash and start with Docker Desktop. Tested by killing the server process: Docker restarted it in seconds.
 
 ## 2026-11-02

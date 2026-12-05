@@ -53,6 +53,8 @@ backend/app/
     pages.py           page types from URL, per-page flags, type totals (also backs Top pages / Low CTR)
     pages_router.py    /api/gsc/properties/{id}/page-report, /page-detail, /page-decay
     ga4_router.py      /api/gsc/properties/{id}/ga4-overview, /ai-traffic
+    updates.py         Google Search Status feed (core / spam updates), before / after windows, pages hurt / gained
+    updates_router.py  /api/gsc/properties/{id}/google-updates, /google-updates/{update_id}
 ```
 
 ## 3. Data model
@@ -62,6 +64,7 @@ backend/app/
 | `oauth_states` | Short-lived CSRF state for the OAuth redirect (10 min, single use). |
 | `google_connections` | Connected Google account; **encrypted** refresh + access tokens. |
 | `gsc_properties` | Search Console properties per connection; `brand_terms` (text[], null = use domain suggestion); `competitor_terms` (text[]); `ga4_property_id` (linked GA4 property, `SET NULL` on delete) + `ga4_manual` (picked by the user). |
+| `google_updates` | Core / spam ranking updates from Google's Search Status Dashboard (id, name, kind, begin, end, url, announcement); shared by all clients, kept after they leave the feed. |
 | `ga4_properties` | GA4 properties per connection: `property` ("properties/123"), name, account, web stream `website_url`. |
 | `gsc_sync_runs` | Performance sync jobs (status, range, rows, chunk progress). |
 | `gsc_daily_metrics` | Per-day totals (PK property+date). |
@@ -93,6 +96,8 @@ Deleting a connection cascades to everything below it. Schema changes go through
 **GA4 tab** — `GET /properties/{id}/ga4-overview` (Period): `ga4.overview` makes 4 `runReport` calls (cached 1 h): `date` with both ranges + `metricAggregations: TOTAL` (window totals — users don't add up across days — and daily sessions), `sessionDefaultChannelGroup` with both ranges (channels: per-row values equal GA4's; their sum exceeds the total by ~1% as GA4 sessions are estimates), top 100 `hostName`×`landingPage` (body `limit` → no paging; pixel-sandbox copies merged), `deviceCategory`. `ga4_run_report` returns `range_totals` keyed by range name ("now" / "before").
 
 **AI traffic** — `GET /properties/{id}/ai-traffic`: one `runReport` (`date`×`sessionSource`×`hostName`×`landingPage`, both ranges) filtered to channel "AI Assistant" OR source matching `ga4.AI_SOURCES`, plus one all-sessions call for the share. `ga4.assistant()` names the source (first word match: chatgpt/openai → ChatGPT, gemini/bard → Gemini…, `cgpt_…` → ChatGPT ads, else Other AI); the router sums totals (ads excluded), per assistant, per day and per landing page. `/status` returns `ga4_properties` and each property's link.
+
+**Google updates** — `GET /properties/{id}/google-updates?window=28|14` first calls `updates.refresh` (at most every 6 h, in-process): `https://status.search.google.com/incidents.json`, keeping `service_name = Ranking` incidents named "… core update" / "… spam update", merged into `google_updates`; a feed error returns `feed_error` and the stored list. Per update: before = the `window` days before `begin`; after = from the day after `end` (or from `begin` while rolling out) for `window` days, clipped to the stored data; status `ready` (≥ 7 days after, before window stored) / `too_early` / `no_history`; site clicks per window from `gsc_daily_metrics` (after scaled to the window length). `GET …/google-updates/{update_id}` aggregates `gsc_page_metrics` for both windows in one statement (`filter` clauses, no `?` URLs, ~0.1–0.4 s) and flags pages against the site-wide ratio (`updates.page_impact`). Dates use the update's UTC day; Search Console days are Pacific time (≤ 1 day apart).
 
 **Clients list** — `GET /api/gsc/status` returns every property with its data range, latest sync run and indexing counts (`pages_inspected`, `last_inspected_at`, `export_uploaded_at` of the newest overview export). The frontend groups properties into brands by host (scheme, `www.` and path removed) and derives the status: data ending ≤ 1 day after the expected newest day (today − 3) is up to date.
 
@@ -140,9 +145,10 @@ frontend/src/
   app/gsc/[propertyId]/indexing/     Indexing (inspected / export, advice)
   app/gsc/[propertyId]/ga4/          GA4 tab (all channels: KPIs, daily chart, channels, devices, landing pages)
   app/gsc/[propertyId]/ai/           AI traffic tab (assistants, daily chart, landing pages)
+  app/gsc/[propertyId]/updates/      Google updates tab (update list, pages hurt / gained)
   components/ga4-ui.tsx              MetricCard (value + change), SessionsChart, change()
   components/ui.tsx                  Card, Button, Banner, Badge
-  components/property-tabs.tsx       Performance | Keywords | Pages | Indexing tabs
+  components/property-tabs.tsx       Performance | Keywords | Pages | Indexing | GA4 | AI traffic | Google updates tabs
   components/use-sync.ts             start + poll a sync
   components/terms-editor.tsx        chips + Edit editor (brand terms, competitor terms)
   components/client-toolbar.tsx      Period → Data bar on client pages (DateBar + sync + missing-history hint)
@@ -166,4 +172,4 @@ Pages are thin server components wrapping client components in `<Suspense>` (req
 ```bash
 docker compose exec backend python -m pytest -q
 ```
-289 tests: OAuth, encryption, sync, reports maths, inspection discovery/quota/ordering, export parsing, advice, brand matching/segments, chunked/latest sync, comparisons, keyword types/filters/cache, striking distance / cannibalisation / live cache, seasonal / spikes / competitors, low-CTR pages, nightly sync, GA4 matching / pages / overview / AI traffic, endpoints. Frontend: typecheck + lint; verified manually in the browser.
+300 tests: OAuth, encryption, sync, reports maths, inspection discovery/quota/ordering, export parsing, advice, brand matching/segments, chunked/latest sync, comparisons, keyword types/filters/cache, striking distance / cannibalisation / live cache, seasonal / spikes / competitors, low-CTR pages, nightly sync, GA4 matching / pages / overview / AI traffic, Google updates, endpoints. Frontend: typecheck + lint; verified manually in the browser.

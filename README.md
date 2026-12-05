@@ -49,6 +49,7 @@ docker compose exec backend python -m pytest -q
 | GA4 revenue per page: Google organic sessions, key events, orders and revenue on the Pages tab and page detail | ✅ |
 | GA4 tab: every channel — sessions, users, engagement, orders, revenue, channels, devices, landing pages | ✅ |
 | AI traffic tab: visits, orders and revenue from ChatGPT, Gemini, Perplexity, Claude, Copilot… | ✅ |
+| Google updates tab: Google's core / spam updates and the pages that lost or gained clicks after each | ✅ |
 
 ## Branches
 
