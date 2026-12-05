@@ -3,6 +3,7 @@ name: ai-seo-tool
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: seo
       POSTGRES_PASSWORD: seo
@@ -19,6 +20,9 @@ services:
 
   backend:
     build: ./backend
+    # The reloader dies when the Windows bind mount hiccups (sleep / Docker restart); come back up
+    # on our own so the nightly sync keeps running.
+    restart: unless-stopped
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://seo:seo@db:5432/seo_tool
@@ -35,6 +39,7 @@ services:
 
   frontend:
     build: ./frontend
+    restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:8000
       # Windows bind mounts don't emit file events; poll so hot reload works.

@@ -2,6 +2,11 @@
 
 Decisions and learned facts, newest first. Add an entry whenever something is decided or discovered that isn't obvious from the code. **No client names or client data** — the repo is public.
 
+## 2026-12-05
+
+**Facts learned**
+- **Nightly syncs silently stopped** (data stuck at Nov 21): uvicorn's `--reload` watcher crashes with `WatchfilesRustInternalError … Input/output error` when the Windows bind mount hiccups (sleep, Docker Desktop restart), and with no restart policy the backend stayed down until someone ran `docker compose up`. All services now have `restart: unless-stopped`, so they come back after a crash and start with Docker Desktop. Tested by killing the server process: Docker restarted it in seconds.
+
 ## 2026-11-02
 
 **Decisions**
