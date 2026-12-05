@@ -277,3 +277,21 @@ def test_site_wide_drop_is_not_blamed_on_the_update(client, db, seeded, feed, ke
 
 def test_unknown_update(client, prop, feed):
     assert client.get(LIST.format(prop.id) + "/nope").status_code == 404
+
+
+def test_report_download(client, seeded, feed, keyword_data):
+    get_list(client, seeded)
+    resp = client.get(LIST.format(seeded.id) + "/core1/report", params={"window": 28})
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/markdown")
+    assert 'filename="core1-example.com-28d.md"' in resp.headers["content-disposition"]
+    md = resp.text
+    assert md.startswith("# ") and "impact on example.com" in md
+    assert "## Pages hurt — what to fix" in md and f"### 1. {SITE}/" in md
+    assert "**What to do:**" in md and "- [ ] " in md  # action + checklist
+    assert "| hurt topic | 280 → 112 |" in md  # the keyword the page lost
+    assert "## Pages that gained" in md
+
+
+def test_report_unknown_update(client, prop, feed):
+    assert client.get(LIST.format(prop.id) + "/nope/report").status_code == 404

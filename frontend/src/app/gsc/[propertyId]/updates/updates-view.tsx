@@ -221,9 +221,20 @@ function Impact({ propertyId, updateId, window }: { propertyId: number; updateId
       <Card className="space-y-2 p-4 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-medium">{u.name}</h2>
-          <a href={u.url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">
-            Google&apos;s announcement ↗
-          </a>
+          <div className="flex items-center gap-3">
+            <a href={u.url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">
+              Google&apos;s announcement ↗
+            </a>
+            {u.site && (
+              <a
+                href={api.updateReportUrl(propertyId, updateId, window)}
+                className="rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium hover:bg-accent-soft"
+                title="Pages hurt with cause, what to do, checklist and lost keywords — a Markdown file to share or give to Claude"
+              >
+                Download report ↓
+              </a>
+            )}
+          </div>
         </div>
         {u.note && <p className="text-muted">{u.note.replace(/<(https?:[^>]+)>/g, "($1)")}</p>}
         <p>

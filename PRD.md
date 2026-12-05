@@ -136,6 +136,8 @@ A **Google updates** tab per client lists Google's **core and spam** ranking upd
 
 Shopping `?` URLs are left out. Updates rolling out in the same weeks are named (their effects mix). Uses each update's own dates, not the date bar. Discover updates and outages are left out (not in Search Console web data). Keywords come from the live keyword+page pull for both windows (first open of an update ~30 s on a large site, then cached until the next sync / 24 h); searches Google hides aren't in it.
 
+**Download report:** one Markdown file per update (and window) with the update, the compared windows, the site change, every hurt page with its cause, what to do, checklist and up to 10 lost keywords, plus the Not-the-update and gained tables — to share, or give to Claude to plan the fixes.
+
 ### 4.4 Indexing — "Why pages aren't indexed" ✅
 Google offers **no API** for the Page Indexing report, so there are two sources:
 

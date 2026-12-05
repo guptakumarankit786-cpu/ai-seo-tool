@@ -726,6 +726,9 @@ export const api = {
     request<UpdateImpact>(
       `/api/gsc/properties/${id}/google-updates/${encodeURIComponent(updateId)}?window=${window}`,
     ),
+  // A plain link: the backend sends the Markdown report as a file download.
+  updateReportUrl: (id: number, updateId: string, window: UpdateWindow) =>
+    `${API_URL}/api/gsc/properties/${id}/google-updates/${encodeURIComponent(updateId)}/report?window=${window}`,
   updateKeywords: (id: number, updateId: string, window: UpdateWindow, page: string) =>
     request<UpdateKeywords>(
       `/api/gsc/properties/${id}/google-updates/${encodeURIComponent(updateId)}/keywords?${new URLSearchParams({

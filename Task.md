@@ -38,8 +38,8 @@ _Last updated: 2026-10-27. Raw ideas live in [docs/ideas.md](docs/ideas.md); onl
 - [x] Shopify pixel-sandbox landing pages folded into the real page (GA4 pages, Pages tab)
 - [x] Fix: a long sync failed with 401 when its token expired mid-month — fresh token per download, renewed 10 min before expiry
 - [x] Fix: backend stayed down after its file watcher crashed (nightly syncs stopped) — containers restart automatically
-- [x] Google updates tab: Google's core / spam updates from the Search Status Dashboard, site change before → after, pages hurt and gained (28 or 14 days, adjusted for the site-wide change); per page the cause (judged from its keywords), what to do, a fix checklist and the keywords it lost; fewer-searches pages listed apart as "Not the update"
-- [x] Backend test suite (306 tests)
+- [x] Google updates tab: Google's core / spam updates from the Search Status Dashboard, site change before → after, pages hurt and gained (28 or 14 days, adjusted for the site-wide change); per page the cause (judged from its keywords), what to do, a fix checklist and the keywords it lost; fewer-searches pages listed apart as "Not the update"; Markdown report download to share or hand to Claude
+- [x] Backend test suite (308 tests)
 - [x] Project docs: PRD, Architecture, Rules, Design, Task, Memory
 - [x] First stable release **v0.1.0** (2026-10-26): `main` fast-forwarded to `test`, tagged; clean Docker rebuild + 194 tests + smoke test passed
 - [x] Release **v0.1.1** (2026-10-26): empty-Keywords-cache fix + Next.js 16.4.3 security upgrade

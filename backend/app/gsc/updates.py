@@ -386,3 +386,114 @@ def keyword_change(
         )
     out.sort(key=lambda r: (-abs(r["change"]), r["change"], r["query"]))
     return out, lost_by
+
+
+# ---------- downloadable report ----------
+
+REPORT_KEYWORDS = 10  # lost keywords listed per hurt page
+CAUSE_LABEL = {"ranking": "Lost rankings", "gone": "Gone from search", "ctr": "Lower CTR", "demand": "Fewer searches"}
+TAG_LABEL = {**CAUSE_LABEL, "gone": "No longer shown"}
+
+
+def _pos(p: float | None) -> str:
+    return f"{p:.1f}" if p is not None else "not shown"
+
+
+def _pct(change: float | None) -> str:
+    return f"{change:+.0%}" if change is not None else "—"
+
+
+def _cell(s: str) -> str:
+    return s.replace("|", "\\|").replace("\n", " ")
+
+
+def _impact_table(rows: list[dict]) -> list[str]:
+    return ["", "| Page | Type | Clicks before → after | vs expected | Position before → after |", "|---|---|---|---|---|"] + [
+        f"| {_cell(r['page'])} | {r['type']} | {r['before_clicks']:,} → {r['after_clicks']:,} | "
+        f"{r['vs_expected']:+,} | {_pos(r['before_position'])} → {_pos(r['after_position'])} |"
+        for r in rows
+    ]
+
+
+def report_markdown(site: str, impact: dict, keywords: dict[str, list[dict]]) -> str:
+    """The update's impact as Markdown: every hurt page with its cause, what to do, checklist and lost keywords —
+    to read, share, or hand to an AI assistant. `impact` is the update_impact response as a dict."""
+    u, s, d = impact["update"], impact["update"]["site"], impact["definitions"]
+    rollout = f"{u['begin']:%b %d, %Y} – " + (f"{u['end']:%b %d, %Y}" if u["end"] else "still rolling out")
+    after = f"after, {u['after_days']} days" + (
+        f", scaled to {impact['window']} days" if u["after_days"] < impact["window"] else ""
+    )
+    lines = [
+        f"# {u['name']} — impact on {site}",
+        "",
+        f"- **Update:** Google {u['kind']} update, rolled out {rollout} ({u['url']})",
+        f"- **Compared:** {u['before_start']:%b %d} – {u['before_end']:%b %d, %Y} (before) vs "
+        f"{u['after_start']:%b %d} – {u['after_end']:%b %d, %Y} ({after})",
+    ]
+    if s:
+        lines.append(
+            f"- **Whole site:** {s['before_clicks']:,} → {s['after_clicks']:,} clicks ({_pct(s['change'])}), "
+            f"average position {_pos(s['before_position'])} → {_pos(s['after_position'])}"
+        )
+    if u["overlaps"]:
+        lines.append(f"- **Rolling out in the same weeks:** {', '.join(u['overlaps'])} — their effects mix")
+    lines.append(
+        f"- **Rule:** a page is listed when its clicks fell {d['click_change']:.0%}+ below what the site-wide change "
+        f"predicts (\"expected\"), from {d['min_clicks']}+ clicks before. Its cause is what most of its lost keyword "
+        "clicks share. Search Console data; searches Google hides aren't in the keyword lists."
+    )
+    if impact.get("keywords_error"):
+        lines.append(f"- **Note:** {impact['keywords_error']}")
+    if u["note"]:
+        lines += ["", "## What Google said", "", u["note"].strip()]
+
+    lines += ["", f"## Pages hurt — what to fix ({len(impact['hurt'])})"]
+    if not impact["hurt"]:
+        lines += ["", "No page lost clicks beyond the site-wide change."]
+    for i, r in enumerate(impact["hurt"], 1):
+        a = r["advice"] or {}
+        lines += [
+            "",
+            f"### {i}. {r['page']}",
+            "",
+            f"- **Type:** {r['type']} · **Cause:** {CAUSE_LABEL[r['cause']]}",
+            f"- **Clicks:** {r['before_clicks']:,} → {r['after_clicks']:,} ({_pct(r['change'])}); expected "
+            f"{r['expected_clicks']:,}, so {r['vs_expected']:+,} vs expected",
+            f"- **Impressions:** {r['before_impressions']:,} → {r['after_impressions']:,} · **Position:** "
+            f"{_pos(r['before_position'])} → {_pos(r['after_position'])}",
+        ]
+        lost = ", ".join(f"{CAUSE_LABEL[k].lower()} {v:,}" for k, v in (r.get("lost_by") or {}).items() if v)
+        if lost:
+            lines.append(f"- **Clicks lost to:** {lost}")
+        if a.get("summary"):
+            lines.append(f"- **What happened:** {a['summary']}")
+        if a.get("action"):
+            lines.append(f"- **What to do:** {a['action']}")
+        if ins := r.get("inspection"):
+            lines.append(f"- **Last URL inspection:** {ins['coverage_state'] or ins['verdict'] or 'unknown'}")
+        if a.get("checklist"):
+            lines += ["", "Checklist:", ""] + [f"- [ ] {c}" for c in a["checklist"]]
+        lost_kw = [k for k in keywords.get(r["page"], []) if k["change"] < 0][:REPORT_KEYWORDS]
+        if lost_kw:
+            lines += [
+                "",
+                "Keywords it lost:",
+                "",
+                "| Keyword | Clicks before → after | Position before → after | Why |",
+                "|---|---|---|---|",
+            ] + [
+                f"| {_cell(k['query'])} | {k['before_clicks']:,} → {k['after_clicks']:,} | "
+                f"{_pos(k['before_position'])} → {_pos(k['after_position'])} | {TAG_LABEL.get(k['tag'], k['tag'])} |"
+                for k in lost_kw
+            ]
+
+    if impact["not_update"]:
+        lines += [
+            "",
+            f"## Not the update — fewer searches ({len(impact['not_update'])})",
+            "",
+            "These pages kept their position; fewer people searched for their keywords. Nothing to fix on the page.",
+        ] + _impact_table(impact["not_update"])
+    if impact["gained"]:
+        lines += ["", f"## Pages that gained ({len(impact['gained'])})"] + _impact_table(impact["gained"])
+    return "\n".join(lines) + "\n"

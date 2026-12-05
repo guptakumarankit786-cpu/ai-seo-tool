@@ -1,13 +1,13 @@
 from datetime import date, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.gsc import google_api, opportunities, pages, updates
+from app.gsc import ga4, google_api, opportunities, pages, updates
 from app.models import GoogleUpdate, GscDailyMetric, GscProperty, GscUrlInspection
 
 router = APIRouter(prefix="/api/gsc/properties/{property_id}", tags=["google-updates"])
@@ -240,8 +240,6 @@ class KeywordsOut(BaseModel):
     error: str | None = None
 
 
-
-
 @router.get("/google-updates/{update_id}/keywords", response_model=KeywordsOut)
 def update_keywords(property_id: int, update_id: str, db: DbDep, window: Window, page: Annotated[str, Query(min_length=1)]):
     """One page's keywords before vs after an update: which searches it lost and why."""
@@ -258,3 +256,22 @@ def update_keywords(property_id: int, update_id: str, db: DbDep, window: Window,
         return KeywordsOut(page=page, total=0, lost_by={}, items=[], error=f"Couldn't read Google: {exc}"[:300])
     items, lost_by = updates.keyword_change(*updates.page_keywords(db, *entries, [page])[page], window, w["after_days"])
     return KeywordsOut(page=page, total=len(items), lost_by=lost_by, items=items[: updates.KEYWORD_LIMIT])
+
+
+@router.get("/google-updates/{update_id}/report")
+def update_report(property_id: int, update_id: str, db: DbDep, window: Window):
+    """The update's impact as a Markdown file: pages hurt with cause, what to do, checklist and lost keywords."""
+    impact = update_impact(property_id, update_id, db, window)
+    prop = _prop(db, property_id)
+    keywords: dict[str, list[dict]] = {}
+    if impact.hurt and not impact.keywords_error:
+        w = updates.windows(db.get(GoogleUpdate, update_id), window, _data_range(db, prop.id)[1])
+        entries = _keyword_entries(db, prop, w)  # already pulled and cached by update_impact above
+        per_page = updates.page_keywords(db, *entries, [r.page for r in impact.hurt])
+        keywords = {p: updates.keyword_change(*rows, window, w["after_days"])[0] for p, rows in per_page.items()}
+    host = ga4.site_host(prop.site_url) or "site"
+    body = updates.report_markdown(host, impact.model_dump(), keywords)
+    name = f"{update_id}-{host}-{window}d.md"
+    return Response(
+        body, media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}"'}
+    )
