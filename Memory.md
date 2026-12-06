@@ -6,6 +6,7 @@ Decisions and learned facts, newest first. Add an entry whenever something is de
 
 **Decisions**
 - **Reporting dashboard** (user asked): user chose **both** an all-clients overview and a per-client report (overview built first), the **last full calendar month** vs the month before and the same month last year, shown in the app with a **PDF download**. PDF = the browser's print-to-PDF of the page (print styles), no PDF library. Growing / declining = clicks ±5% vs last month.
+- Client report reuses the existing report endpoints with custom dates (no new backend); the year comparison uses the same calendar month last year, not the weekday-aligned 364 days. It prints A4 portrait (3 pages on a large client); the all-clients table prints landscape.
 
 **Facts learned**
 - Revenue can't be summed across clients: GA4 properties report in their own currencies (INR, NGN, USD on real clients).

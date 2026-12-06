@@ -41,6 +41,7 @@ _Last updated: 2026-10-27. Raw ideas live in [docs/ideas.md](docs/ideas.md); onl
 - [x] Google updates tab: Google's core / spam updates from the Search Status Dashboard, site change before → after, pages hurt and gained (28 or 14 days, adjusted for the site-wide change); per page the cause (judged from its keywords), what to do, a fix checklist and the keywords it lost; fewer-searches pages listed apart as "Not the update"; Markdown report download to share or hand to Claude
 - [x] GA4 tab organic only: Organic Search + Shopping + Video, not Organic Social or paid
 - [x] Reports step 1: monthly report across all clients (Search Console + GA4 organic, vs last month / last year), Download PDF
+- [x] Reports step 2: client report per month (Search Console vs last month / last year, chart, brand split, top keywords / pages, GA4 organic), A4 portrait PDF
 - [x] Backend test suite (314 tests)
 - [x] Project docs: PRD, Architecture, Rules, Design, Task, Memory
 - [x] First stable release **v0.1.0** (2026-10-26): `main` fast-forwarded to `test`, tagged; clean Docker rebuild + 194 tests + smoke test passed
@@ -48,7 +49,7 @@ _Last updated: 2026-10-27. Raw ideas live in [docs/ideas.md](docs/ideas.md); onl
 - [x] Release **v0.1.2** (2026-10-27): Integrations redesigned as a clients list grouped by brand
 
 ## 🔜 Next — GSC phase (approved 2026-10-15, see docs/ideas.md)
-- [ ] Reports step 2: per-client monthly report (open from the all-clients report), Download PDF
+- [ ] Pick the next feature from the backlog / ideas
 
 ## 📋 Backlog (approved ideas, not started) — in this order
 

@@ -5,11 +5,9 @@ import { useEffect, useState } from "react";
 import { change } from "@/components/ga4-ui";
 import { Banner, Button, Card } from "@/components/ui";
 import { api, fmt, type MonthlyReport, type ReportClient } from "@/lib/api";
+import { monthName } from "./month";
 
 const STEADY = 0.05; // a client within ±5% of last month's clicks is steady
-
-const monthName = (iso: string, style: "long" | "short" = "long") =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: style, year: "numeric" });
 
 function Delta({ now, before }: { now: number | undefined; before: number | null | undefined }) {
   const d = now == null ? null : change(now, before);
@@ -163,7 +161,11 @@ export function ReportsView() {
                   return (
                     <tr key={c.property_id} className="border-b border-border last:border-0 break-inside-avoid">
                       <td className="max-w-56 px-3 py-2">
-                        <Link href={`/gsc/${c.property_id}`} className="font-medium hover:text-accent">
+                        <Link
+                          href={`/reports/${c.property_id}?month=${data.month.slice(0, 7)}`}
+                          className="font-medium hover:text-accent"
+                          title="Open this client's report"
+                        >
                           {c.host}
                         </Link>
                         {!c.complete && (

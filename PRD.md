@@ -138,8 +138,10 @@ Shopping `?` URLs are left out. Updates rolling out in the same weeks are named 
 
 **Download report:** one Markdown file per update (and window) with the update, the compared windows, the site change, every hurt page with its cause, what to do, checklist and up to 10 lost keywords, plus the Not-the-update and gained tables — to share, or give to Claude to plan the fixes.
 
-### 4.3e Reports ✅ (all clients; per-client report next)
+### 4.3e Reports ✅
 A **Reports** page (sidebar) with a **monthly report across all clients**: the last full calendar month (pick any stored month) vs the month before and the same month last year. One row per brand with stored data (the property with the most clicks that month): Search Console clicks with change vs last month and last year, CTR, position; **GA4 organic** (search, Shopping, video — not social) sessions with change, orders, revenue with change, in each GA4 property's own currency ("Not tracked" when GA4 counts orders but no value). Cards: clients, clicks across all clients (vs last month, clients with both months stored), growing / declining clients (clicks ±5% vs last month). A change shows only when that whole month is stored; a partly stored month is flagged "data to …". **Download PDF** prints the page (A4 landscape, light colours, no sidebar or buttons). GA4 is read live (one call per client, 8 at a time, cached 1 h).
+
+**Client report** (click a client in the monthly report, or `/reports/<id>`): the same month for one client, made to send to the client. Search Console clicks, impressions, CTR and position, each vs last month **and** vs the same month last year; clicks and impressions per day (last month dashed); brand vs non-brand clicks with change and share; top 10 keywords and top 10 pages with change vs last month and position; GA4 organic sessions, users, orders and revenue (vs last month and last year) and the top 10 organic landing pages. Month select; **Download PDF** prints it on A4 portrait (~3 pages). GA4 uses the client property's own GA4 link.
 
 ### 4.4 Indexing — "Why pages aren't indexed" ✅
 Google offers **no API** for the Page Indexing report, so there are two sources:
