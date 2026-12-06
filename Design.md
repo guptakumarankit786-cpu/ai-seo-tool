@@ -74,6 +74,7 @@ Use tokens through Tailwind (`bg-surface`, `text-muted`, `border-border`, `bg-ne
 | MetricCard | Like the KPI card, for GA4 numbers: label, value, "+x% vs previous period" (green/red), optional muted hint. |
 | Page GA4 card | Page detail, under the KPI cards: "GA4 · Google organic visits landing here · name" with Sessions, Orders, Key events, Revenue (or "Not tracked"). |
 | Page row | path (links to page detail; ↗ opens the live page), type tag (outlined) + filter tags (accent-soft); CTR shows "typical x%" under Low CTR rows. |
+| Reports page | Sidebar "Reports". Title "Monthly report · November 2026", muted line naming the compared months; month select + primary "Download PDF" (hidden in print). 4 cards: Clients, Clicks all clients (+x% vs Oct 2026), Growing (`positive`), Declining (`negative`). Table with two header groups "Search Console" (Clicks, vs last month, vs last year, CTR, Pos.) and "GA4 organic" (Sessions, vs last month, Orders, Revenue, vs last month), changes green / red, "—" when not stored; client links to Performance; amber "data to Nov 20" pill for partly stored months; "No GA4 property linked" / GA4 error across the GA4 cells. Print: A4 landscape, light palette, 10px table, rows don't split. |
 | Terms editor | chips + Edit → comma-separated input, Save / Cancel / Reset to suggestion. |
 
 ## 5. Patterns

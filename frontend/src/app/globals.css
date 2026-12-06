@@ -36,6 +36,26 @@
   }
 }
 
+/* Printing (Download PDF) always uses the light palette on landscape A4, whatever the system theme. */
+@media print {
+  :root {
+    --background: #ffffff;
+    --surface: #ffffff;
+    --foreground: #16161a;
+    --muted: #6b6b76;
+    --border: #e4e4e9;
+    --accent: #2563eb;
+    --accent-soft: #e8efff;
+    --positive: #15803d;
+    --negative: #b91c1c;
+    --warning: #b45309;
+  }
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);

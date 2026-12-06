@@ -17,6 +17,7 @@ from app.gsc.keywords_router import router as gsc_keywords_router
 from app.gsc.opportunities_router import router as gsc_opportunities_router
 from app.gsc.pages_router import router as gsc_pages_router
 from app.gsc.router import router as gsc_router
+from app.gsc.reports_router import router as reports_router
 from app.gsc.updates_router import router as updates_router
 from app.models import GscInspectionRun, GscSyncRun
 
@@ -58,6 +59,7 @@ app.include_router(gsc_opportunities_router)
 app.include_router(gsc_pages_router)
 app.include_router(ga4_router)
 app.include_router(updates_router)
+app.include_router(reports_router)
 
 
 @app.get("/api/health")

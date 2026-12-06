@@ -638,6 +638,36 @@ export type UpdateKeywords = {
   error: string | null;
 };
 
+export type ReportSearch = { clicks: number; impressions: number; ctr: number; position: number | null };
+export type ReportGa4 = { sessions: number; orders: number; revenue: number; key_events: number };
+export type ReportClient = {
+  host: string;
+  property_id: number;
+  site_url: string;
+  data_end: string;
+  complete: boolean;
+  search: ReportSearch | null;
+  search_prev: ReportSearch | null;
+  search_year: ReportSearch | null;
+  ga4_name: string | null;
+  currency: string | null;
+  ga4: ReportGa4 | null;
+  ga4_prev: ReportGa4 | null;
+  ga4_year: ReportGa4 | null;
+  ga4_error: string | null;
+};
+export type MonthlyReport = {
+  month: string;
+  start: string;
+  end: string;
+  prev_start: string;
+  prev_end: string;
+  year_start: string;
+  year_end: string;
+  months: string[];
+  clients: ReportClient[];
+};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const isForm = init?.body instanceof FormData; // browser sets the multipart boundary itself
   const res = await fetch(`${API_URL}${path}`, {
@@ -720,6 +750,7 @@ export const api = {
     types.forEach((t) => params.append("type", t));
     return request<DecayResponse>(`/api/gsc/properties/${id}/page-decay?${params}`);
   },
+  monthlyReport: (month?: string) => request<MonthlyReport>(`/api/reports/monthly${month ? `?month=${month}` : ""}`),
   googleUpdates: (id: number, window: UpdateWindow) =>
     request<GoogleUpdates>(`/api/gsc/properties/${id}/google-updates?window=${window}`),
   updateImpact: (id: number, updateId: string, window: UpdateWindow) =>
