@@ -2,6 +2,11 @@
 
 Decisions and learned facts, newest first. Add an entry whenever something is decided or discovered that isn't obvious from the code. **No client names or client data** — the repo is public.
 
+## 2026-12-07
+
+**Decisions**
+- Release **v0.2.0** (user asked): `main` fast-forwarded to `test` (23 commits since v0.1.2) and tagged; 314 tests, typecheck, lint and a page smoke test passed first.
+
 ## 2026-12-06
 
 **Decisions**

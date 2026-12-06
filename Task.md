@@ -1,6 +1,6 @@
 # Tasks
 
-_Last updated: 2026-10-27. Raw ideas live in [docs/ideas.md](docs/ideas.md); only move them here when the user decides to build them._
+_Last updated: 2026-12-07. Raw ideas live in [docs/ideas.md](docs/ideas.md); only move them here when the user decides to build them._
 
 ## ✅ Done
 - [x] Repo setup: `main` (stable) + `test` (development), public repo hygiene, `.gitattributes` (LF)
@@ -47,6 +47,7 @@ _Last updated: 2026-10-27. Raw ideas live in [docs/ideas.md](docs/ideas.md); onl
 - [x] First stable release **v0.1.0** (2026-10-26): `main` fast-forwarded to `test`, tagged; clean Docker rebuild + 194 tests + smoke test passed
 - [x] Release **v0.1.1** (2026-10-26): empty-Keywords-cache fix + Next.js 16.4.3 security upgrade
 - [x] Release **v0.1.2** (2026-10-27): Integrations redesigned as a clients list grouped by brand
+- [x] Release **v0.2.0** (2026-12-07): Pages tab, one date bar, nightly sync, GA4 link / revenue per page / GA4 tab, AI traffic, Google updates, monthly reports with PDF � 314 tests + smoke test passed
 
 ## 🔜 Next — GSC phase (approved 2026-10-15, see docs/ideas.md)
 - [ ] Pick the next feature from the backlog / ideas
