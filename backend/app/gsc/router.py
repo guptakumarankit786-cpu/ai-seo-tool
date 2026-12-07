@@ -538,7 +538,7 @@ def top_queries(
     db: Session = Depends(get_db),
 ):
     prop = _get_property(db, property_id)
-    terms = brand.effective_terms(prop.brand_terms, prop.site_url)
+    terms = brand.effective_terms(prop)
     is_brand = brand.brand_condition(GscQueryMetric.query_norm, terms)
     extra = {"all": [], "brand": [is_brand], "non_brand": [~is_brand]}[segment]
     rows = _top(db, GscQueryMetric, GscQueryMetric.query, property_id, period.start, period.end, limit, *extra)

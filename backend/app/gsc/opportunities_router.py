@@ -79,7 +79,7 @@ def _load(db: Session, property_id: int, period: Period):
         entry = opportunities.cached_entry(db, prop, period.start, period.end)
     except google_api.GoogleAPIError as exc:
         raise HTTPException(502, f"Couldn't fetch page-level data from Google: {exc}")
-    return prop, entry, brand.effective_terms(prop.brand_terms, prop.site_url)
+    return prop, entry, brand.effective_terms(prop)
 
 
 @router.get("/striking-distance", response_model=StrikingOut)

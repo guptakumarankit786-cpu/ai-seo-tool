@@ -251,7 +251,7 @@ def _totals(clicks: int | None, impressions: int | None, position: float | None)
 def _page_keywords(db: Session, prop: GscProperty, entry_id: int, url: str) -> list[PageKeyword]:
     """The searches this page was shown for, from the cached keyword+page pull."""
     params: dict = {"entry_id": entry_id, "page": url}
-    is_brand = keywords.brand_sql(brand.effective_terms(prop.brand_terms, prop.site_url), params, column="query_norm")
+    is_brand = keywords.brand_sql(brand.effective_terms(prop), params, column="query_norm")
     mine = db.execute(
         text(
             f"""

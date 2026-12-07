@@ -1,6 +1,6 @@
 # Design — AI SEO Tool
 
-_Last updated: 2026-10-27_
+_Last updated: 2026-12-07_
 
 ## 1. Principles
 - **Calm, data-first.** Numbers and advice are the hero; chrome stays quiet.
@@ -76,7 +76,7 @@ Use tokens through Tailwind (`bg-surface`, `text-muted`, `border-border`, `bg-ne
 | Page row | path (links to page detail; ↗ opens the live page), type tag (outlined) + filter tags (accent-soft); CTR shows "typical x%" under Low CTR rows. |
 | Reports page | Sidebar "Reports". Title "Monthly report · November 2026", muted line naming the compared months; month select + primary "Download PDF" (hidden in print). 4 cards: Clients, Clicks all clients (+x% vs Oct 2026), Growing (`positive`), Declining (`negative`). Table with two header groups "Search Console" (Clicks, vs last month, vs last year, CTR, Pos.) and "GA4 organic" (Sessions, vs last month, Orders, Revenue, vs last month), changes green / red, "—" when not stored; client links to Performance; amber "data to Nov 20" pill for partly stored months; "No GA4 property linked" / GA4 error across the GA4 cells. Print: A4 landscape, light palette, 10px table, rows don't split. |
 | Client report | "← All clients" (hidden in print), title "example.com · SEO report November 2026", muted line naming the compared months; month select + "Download PDF". Sections: Google Search (4 cards — value, "+x% vs Oct 2026", "+y% vs Nov 2025"; position green when lower) + daily chart (last month dashed); Brand / Non-brand cards (clicks, change, share); Top keywords and Top pages tables (Clicks, vs last month, Pos.); GA4 organic (Sessions, Users, Orders, Revenue cards, "Not tracked" when orders have no value) + Top organic landing pages; muted footnote on sources. Print: A4 portrait, cards 4 across, tables stacked. |
-| Terms editor | chips + Edit → comma-separated input, Save / Cancel / Reset to suggestion. |
+| Terms editor | chips + Edit → comma-separated input, Save / Cancel / Reset to suggestion. Brand terms also show suggestion chips under the input ("+ acmo 50" — click adds to the input): short name and misspellings `accent-soft` with an accent border, top first words outlined and muted; tooltip says why and gives an example search. |
 
 ## 5. Patterns
 - **Tables:** `table-fixed` with narrow fixed-width number columns so the text column gets the space; sticky header, truncated URLs with full URL on hover, host stripped (`/products/x`), numbers right-aligned, extra columns hidden on small screens.

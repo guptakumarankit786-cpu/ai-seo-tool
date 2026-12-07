@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -62,8 +62,8 @@ def _property(db: Session, property_id: int) -> GscProperty:
 
 def _terms_out(prop: GscProperty) -> BrandTermsOut:
     return BrandTermsOut(
-        terms=brand.effective_terms(prop.brand_terms, prop.site_url),
-        suggested=brand.suggest_terms(prop.site_url),
+        terms=brand.effective_terms(prop),
+        suggested=brand.default_terms(prop),
         is_default=prop.brand_terms is None,
     )
 
@@ -71,6 +71,20 @@ def _terms_out(prop: GscProperty) -> BrandTermsOut:
 @router.get("/brand-terms", response_model=BrandTermsOut)
 def get_brand_terms(property_id: int, db: DbDep):
     return _terms_out(_property(db, property_id))
+
+
+class BrandSuggestion(BaseModel):
+    term: str
+    kind: Literal["short", "misspelling", "word"]
+    clicks: int  # clicks in the last 90 stored days of the searches it would add
+    example: str  # the most-clicked of those searches
+
+
+@router.get("/brand-terms/suggestions", response_model=list[BrandSuggestion])
+def brand_suggestions(property_id: int, db: DbDep):
+    """Searches that may be the brand but aren't matched by the current terms, most clicks first."""
+    prop = _property(db, property_id)
+    return brand.suggestions(prop.site_url, brand.effective_terms(prop), brand.top_queries(db, prop.id))
 
 
 @router.put("/brand-terms", response_model=BrandTermsOut)
@@ -116,7 +130,7 @@ def segments(
 ):
     """Brand vs non-brand totals (with comparison period) and daily split, from query-level data."""
     prop = _property(db, property_id)
-    terms = brand.effective_terms(prop.brand_terms, prop.site_url)
+    terms = brand.effective_terms(prop)
     start, end = period.start, period.end
     compare_start, compare_end = period.compare_start, period.compare_end
 

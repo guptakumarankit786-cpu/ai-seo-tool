@@ -110,6 +110,9 @@ export type QuerySegment = "all" | "brand" | "non_brand";
 
 export type BrandTerms = { terms: string[]; suggested: string[]; is_default: boolean };
 
+/** A search that may be the brand: short name, misspelling, or a top first word (sub-brand?). */
+export type TermSuggestion = { term: string; kind: "short" | "misspelling" | "word"; clicks: number; example: string };
+
 export type SegmentTotals = { totals: Totals; previous: Totals | null; click_share: number };
 
 export type Segments = {
@@ -706,6 +709,8 @@ export const api = {
       `/api/gsc/properties/${id}/queries?${qs(r, { limit, segment })}`,
     ),
   brandTerms: (id: number) => request<BrandTerms>(`/api/gsc/properties/${id}/brand-terms`),
+  brandSuggestions: (id: number) =>
+    request<TermSuggestion[]>(`/api/gsc/properties/${id}/brand-terms/suggestions`),
   /** Link a GA4 property (null = none) or go back to automatic matching. */
   setGa4: (id: number, link: { auto: true } | { ga4_property_id: number | null }) =>
     request<Property>(`/api/gsc/properties/${id}/ga4`, { method: "PUT", body: JSON.stringify(link) }),

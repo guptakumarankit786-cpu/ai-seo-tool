@@ -76,6 +76,7 @@ export function BrandSection({
           terms={terms.terms}
           isDefault={terms.is_default}
           suggested={terms.suggested}
+          loadSuggestions={() => api.brandSuggestions(propertyId)}
           onSave={async (value) => {
             await api.setBrandTerms(propertyId, value);
             onTermsChange();

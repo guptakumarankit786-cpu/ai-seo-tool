@@ -1,6 +1,6 @@
 # Product Requirements — AI SEO Tool
 
-_Last updated: 2026-10-27_
+_Last updated: 2026-12-07_
 
 ## 1. Vision
 
@@ -44,7 +44,7 @@ The agency manages many client sites (dozens of Search Console properties) from 
 - **One date bar for every report** (above the tabs on Performance, Keywords, Pages and page detail): presets 7d / 28d / 3m / 6m / 12m / 16m or **custom dates**, and **Compare: previous period / same period last year (same weekdays, 52 weeks earlier) / custom dates / no comparison**. The choice applies to every tab and **every client** while the browser tab is open; every new visit starts at **28 days vs previous period**. When the comparison window isn't stored, the header says so ("no comparison: Oct 30, 2025 – Apr 27 isn't stored yet"). The comparison is drawn dashed on charts and drives every change figure and Rising / Declining / Lost; with "No comparison" those are hidden ("Choose a comparison above to use this"). If stored history doesn't fully cover the comparison window, no change is shown ("Not enough history to compare") rather than a misleading one. Views with their own rules say so: Seasonal, Spikes and Content decay use all stored history; Striking distance, Cannibalisation and page keywords stay ≤ 3 months (live from Google).
 - Google returns at most ~5,000 keywords per day; the cut-off long tail had zero clicks in testing, so traffic numbers are unaffected.
 - Numbers verified identical to Google's API.
-- **Brand vs non-brand queries:** per-client brand terms (pre-filled from the domain, editable — add sub-brands and misspellings); brand / non-brand cards with change vs previous period and click share; daily brand vs non-brand chart; Top queries filter (All / Brand / Non-brand). Clicks Google hides at keyword level (anonymised queries) are shown separately, not guessed.
+- **Brand vs non-brand queries:** per-client brand terms, editable. Until the user saves their own, the default is **learned from search data** after each sync: the short name people search for when the domain is longer ("acme" for theacme.com, "zorb" for zorbtravel.com — only when searches use it without the rest of the name), else the domain name without a leading "the"; the main domain is used, not a subdomain. The editor lists **suggested brand terms** from the last 90 days, click to add: misspellings (1 letter off, 2 for names of 8+ letters, none for names under 5), and the most-clicked first words of non-brand searches (sub-brands, product lines, the brand in another script — next to generic words, so the user decides); brand / non-brand cards with change vs previous period and click share; daily brand vs non-brand chart; Top queries filter (All / Brand / Non-brand). Clicks Google hides at keyword level (anonymised queries) are shown separately, not guessed.
 - **Low CTR pages:** Top pages has an All / Low CTR switch. A page is low CTR when it ranks top 10 with enough impressions (100 per 28 days) and its CTR is under half of the site's own typical **page** CTR at that position (no brand split; Shopping `?` URLs excluded). The Low CTR list is sorted by click shortfall — usually a title / description to rewrite.
 
 ### 4.3 Keywords ✅

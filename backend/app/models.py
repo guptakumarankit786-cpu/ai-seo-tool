@@ -63,6 +63,8 @@ class GscProperty(Base):
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Terms that mark a query as "brand". Null = not set yet (a suggestion from the domain is used).
     brand_terms: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    # Default brand terms learned from search data after each sync ("acme" for theacme.com).
+    brand_suggested: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     # Competitor names; queries containing one are tagged "competitor". Null/empty = none set.
     competitor_terms: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     # GA4 property for this site: matched by website address unless the user picked one (ga4_manual).

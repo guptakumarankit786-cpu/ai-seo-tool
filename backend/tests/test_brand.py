@@ -69,6 +69,9 @@ class TestMatching:
             ("sc-domain:example.com", ["example"]),
             ("https://www.my-brand.co.in/", ["my-brand"]),
             ("https://shop.acme.com/", ["acme"]),
+            ("https://country.acme-hair.com/", ["acme-hair"]),  # a subdomain isn't the brand
+            ("https://www.acme.co.uk/", ["acme"]),
+            ("https://acme.in/", ["acme"]),
         ],
     )
     def test_suggests_brand_from_domain(self, site, expected):
@@ -160,3 +163,70 @@ class TestQuerySegmentFilter:
 
     def test_rejects_unknown_segment(self, client, prop):
         assert client.get(f"/api/gsc/properties/{prop.id}/queries?segment=other").status_code == 422
+
+
+class TestLearning:
+    def test_short_name_people_search_for(self):
+        queries = [("acme luggage", 500), ("acme", 300), ("acme travel", 100), ("suitcase", 50)]
+        assert brand.short_name("sc-domain:acmetravel.com", queries) == "acme"
+        assert brand.learned_terms("sc-domain:acmetravel.com", queries) == ["acme"]
+
+    def test_leading_the_is_dropped(self):
+        queries = [("the acme", 20), ("acme pads", 400)]
+        assert brand.learned_terms("sc-domain:theacme.com", queries) == ["acme"]
+        assert brand.learned_terms("sc-domain:theacme.com", []) == ["acme"]
+
+    def test_split_name_alone_is_no_evidence(self):
+        # "home style" is the full name with a space; it doesn't make "home" the brand.
+        queries = [("home style", 300), ("homestyle sofa", 100), ("blue chair", 50)]
+        assert brand.short_name("https://homestyle.com/", queries) is None
+        assert brand.learned_terms("https://homestyle.com/", queries) == ["homestyle"]
+
+    def test_needs_enough_clicks_and_letters(self):
+        assert brand.short_name("sc-domain:acmetravel.com", [("acme bag", 5), ("x", 1000)]) is None
+        assert brand.short_name("sc-domain:devtools.com", [("dev kit", 500)]) is None  # under 4 letters
+
+    def test_suggestions(self):
+        queries = [
+            ("acmeco", 1000),
+            ("acmeko", 40),  # misspelling
+            ("glide gel", 300),  # sub-brand: a top first word
+            ("glide", 50),
+            ("blue chair", 200),
+            ("the best pads", 30),  # stop word skipped
+            ("acmo spray", 0),  # no clicks: left out
+        ]
+        out = brand.suggestions("sc-domain:acmeco.com", ["acmeco"], queries)
+        assert [(s["term"], s["kind"], s["clicks"]) for s in out] == [
+            ("acmeko", "misspelling", 40),
+            ("glide", "word", 350),
+            ("blue", "word", 200),
+        ]
+        assert out[1]["example"] == "glide gel"
+
+    def test_suggests_short_name_when_terms_miss_it(self):
+        queries = [("acme luggage", 500), ("acme travel", 100)]
+        out = brand.suggestions("sc-domain:acmetravel.com", ["acmetravel"], queries)
+        assert (out[0]["term"], out[0]["kind"], out[0]["clicks"]) == ("acme", "short", 500)
+
+    def test_no_misspellings_for_short_names(self):
+        assert brand.suggestions("sc-domain:bolt.com", ["bolt"], [("bold", 50)])[0]["kind"] == "word"
+
+    def test_default_terms_come_from_search_data(self, client, db, prop):
+        prop.site_url = "sc-domain:acmetravel.com"
+        add_day(db, prop, clicks=600, impressions=6000)
+        add_query(db, prop, "acme luggage", 500, 3000, 1.0)
+        add_query(db, prop, "acme travel", 100, 1000, 1.0)
+        db.commit()
+        brand.refresh_learned(db, prop)
+        db.commit()
+
+        body = client.get(f"/api/gsc/properties/{prop.id}/brand-terms").json()
+        assert body == {"terms": ["acme"], "suggested": ["acme"], "is_default": True}
+        segments = client.get(f"/api/gsc/properties/{prop.id}/segments?days=7").json()
+        assert segments["brand"]["totals"]["clicks"] == 600
+
+    def test_suggestions_endpoint(self, client, seeded):
+        out = client.get(f"/api/gsc/properties/{seeded.id}/brand-terms/suggestions").json()
+        # "example ..." searches are brand already; "best" is a stop word.
+        assert out == [{"term": "running", "kind": "word", "clicks": 24, "example": "running shoes"}]

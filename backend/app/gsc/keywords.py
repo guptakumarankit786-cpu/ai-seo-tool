@@ -406,7 +406,7 @@ def warm_default_cache(db: Session, prop) -> None:
         prop.id,
         win,
         DEFAULT_DAYS,
-        brand.effective_terms(prop.brand_terms, prop.site_url),
+        brand.effective_terms(prop),
         prop.competitor_terms or [],
         prop.last_synced_at,
     )

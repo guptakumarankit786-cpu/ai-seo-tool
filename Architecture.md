@@ -1,6 +1,6 @@
 # Architecture — AI SEO Tool
 
-_Last updated: 2026-10-27_
+_Last updated: 2026-12-07_
 
 ## 1. Overview
 
@@ -65,7 +65,7 @@ backend/app/
 |---|---|
 | `oauth_states` | Short-lived CSRF state for the OAuth redirect (10 min, single use). |
 | `google_connections` | Connected Google account; **encrypted** refresh + access tokens. |
-| `gsc_properties` | Search Console properties per connection; `brand_terms` (text[], null = use domain suggestion); `competitor_terms` (text[]); `ga4_property_id` (linked GA4 property, `SET NULL` on delete) + `ga4_manual` (picked by the user). |
+| `gsc_properties` | Search Console properties per connection; `brand_terms` (text[], null = use the default); `brand_suggested` (text[], default learned from search data); `competitor_terms` (text[]); `ga4_property_id` (linked GA4 property, `SET NULL` on delete) + `ga4_manual` (picked by the user). |
 | `google_updates` | Core / spam ranking updates from Google's Search Status Dashboard (id, name, kind, begin, end, url, announcement); shared by all clients, kept after they leave the feed. |
 | `ga4_properties` | GA4 properties per connection: `property` ("properties/123"), name, account, web stream `website_url`. |
 | `gsc_sync_runs` | Performance sync jobs (status, range, rows, chunk progress). |
@@ -115,7 +115,7 @@ Deleting a connection cascades to everything below it. Schema changes go through
 
 **Export upload** — `POST /properties/{id}/indexing/uploads` (multipart). Files recognised by header, not name. Real exports have a `Property,Value` header row and no site in `Metadata.csv`, so the site comes from the URLs' host or Google's file name; it must be the property's domain or a subdomain of it. Reason names are normalised for quotes, dashes and British spellings ("Alternative page…", "unauthorised").
 
-**Brand vs non-brand** — a query is brand if `query_norm` (a Postgres **generated column**: `lower(query)` with spaces/punctuation removed) contains any brand term normalised the same way (so "acme co" = "acmeco"). Matching is a plain `LIKE` at read time, so editing terms takes effect immediately; 16 months (~2.4M keyword rows) takes ~1.5 s, 28 days ~0.2 s. `/segments` returns brand / non-brand totals (current + previous period), click share, a daily split, and the clicks hidden by Google (site total − query-level total). `/queries?segment=brand|non_brand` filters top queries.
+**Brand vs non-brand** — a query is brand if `query_norm` (a Postgres **generated column**: `lower(query)` with spaces/punctuation removed) contains any brand term normalised the same way (so "acme co" = "acmeco"). Matching is a plain `LIKE` at read time, so editing terms takes effect immediately; 16 months (~2.4M keyword rows) takes ~1.5 s, 28 days ~0.2 s. `/segments` returns brand / non-brand totals (current + previous period), click share, a daily split, and the clicks hidden by Google (site total − query-level total). `/queries?segment=brand|non_brand` filters top queries. `brand.effective_terms(prop)` = saved terms, else `brand_suggested`, else the domain guess (`suggest_terms`: the label before the public suffix). `brand.refresh_learned` sets `brand_suggested` from the 2,000 most-clicked searches of the last 90 stored days (`short_name`); it runs after each sync (before the keyword cache is warmed, as the cache is keyed by the terms) and at startup for properties that have none. `GET /brand-terms/suggestions` returns short name / misspelling (Levenshtein) / top first-word candidates not matched by the current terms (~2 s on a large site).
 
 **Keyword explorer** — `GET /properties/{id}/keywords?days&compare&segment&types&search&sort&order&limit&offset`. One SQL statement aggregates queries for the current window, the comparison window and a 90-day "new" look-back (each only if stored history covers it), joins them, computes the site's typical CTR per rounded position separately for brand / non-brand (clicks ÷ impressions of keywords with ≥ 50 impressions, ≥ 5 keywords per position), a running click total for the 80% high-performance cut, and splits each keyword into words once (`regexp_split_to_array`) so question / buying matching is word-list overlap (`&&`) plus a few `LIKE` phrases. The result is inserted into the cache tables (JIT off, larger `work_mem` for that statement); filters/sort/paging then read the cache (~0.1 s). Cache entries are rebuilt when older than `last_synced_at`; brand-term changes produce a new key; `run_sync` pre-builds the default 28-day set.
 
@@ -178,4 +178,4 @@ Pages are thin server components wrapping client components in `<Suspense>` (req
 ```bash
 docker compose exec backend python -m pytest -q
 ```
-314 tests: OAuth, encryption, sync, reports maths, inspection discovery/quota/ordering, export parsing, advice, brand matching/segments, chunked/latest sync, comparisons, keyword types/filters/cache, striking distance / cannibalisation / live cache, seasonal / spikes / competitors, low-CTR pages, nightly sync, GA4 matching / pages / overview / AI traffic, Google updates, endpoints. Frontend: typecheck + lint; verified manually in the browser.
+326 tests: OAuth, encryption, sync, reports maths, inspection discovery/quota/ordering, export parsing, advice, brand matching/segments, chunked/latest sync, comparisons, keyword types/filters/cache, striking distance / cannibalisation / live cache, seasonal / spikes / competitors, low-CTR pages, nightly sync, GA4 matching / pages / overview / AI traffic, Google updates, endpoints. Frontend: typecheck + lint; verified manually in the browser.

@@ -5,7 +5,13 @@ Decisions and learned facts, newest first. Add an entry whenever something is de
 ## 2026-12-07
 
 **Decisions**
+- **Brand terms** (user: issues identifying brand keywords; chose fix + suggestions): the default is learned from search data, the editor suggests terms to tick. Sub-brands (one client has several) can't be guessed — they come from the most-clicked first words of non-brand searches, and the user picks.
 - Release **v0.2.0** (user asked): `main` fast-forwarded to `test` (23 commits since v0.1.2) and tagged; 314 tests, typecheck, lint and a page smoke test passed first.
+
+**Facts learned**
+- Only 1 of 21 clients had its own brand terms; the domain-name default missed most brand searches: brands are searched by a **shorter name** than the domain (domain = name + "the" / category / country code), a subdomain property got the subdomain (a country name) as its brand, and misspellings, other scripts and sub-brands never matched. Learned defaults raised brand share e.g. 0% → 56–80% on three clients, 6% → 77%, 27% → 91%.
+- A domain prefix alone isn't evidence: "home style" (the full name split) would make "home" a brand. Count a prefix only when searches use it without the rest of the name ("zorb luggage").
+- One letter off a 4-letter brand is mostly other words (bold, boat, colt for "bolt") → no misspelling suggestions under 5 letters. Short learned names can match inside other words — rare on real data.
 
 ## 2026-12-06
 

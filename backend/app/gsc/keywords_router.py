@@ -83,7 +83,7 @@ def explore_keywords(
         prop.id,
         win,
         days,
-        brand.effective_terms(prop.brand_terms, prop.site_url),
+        brand.effective_terms(prop),
         prop.competitor_terms or [],
         prop.last_synced_at,
         segment,
@@ -164,7 +164,7 @@ def _monthly_rows(db: Session, property_id: int):
     if not prop:
         raise HTTPException(404, "Property not found")
     cache = seasonal.monthly(db, prop)
-    terms = brand.effective_terms(prop.brand_terms, prop.site_url)
+    terms = brand.effective_terms(prop)
     return cache, terms
 
 
